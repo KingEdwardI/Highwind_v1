@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri",
-    "py:setup": "python3 -m venv tools-py/.venv && tools-py/.venv/bin/pip install -U pip && tools-py/.venv/bin/pip install -r tools-py/requirements.txt",
-    "py:run:click-spotify": "tools-py/.venv/bin/python tools-py/click_spotify.py --template spotify.png --click"
+    "tauri": "tauri"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.1.12",
