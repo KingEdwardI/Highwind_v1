@@ -3,10 +3,15 @@ import { z } from 'zod';
 
 type Args = { locale?: string; timeZone?: string };
 
-const argsSchema = z.object({
-  locale: z.string().optional(),
-  timeZone: z.string().optional(),
-}).strict();
+// Be permissive: accept anything and pick valid string fields, ignore the rest
+const argsSchema: z.ZodType<Args> = z.any().transform((input) => {
+  if (!input || typeof input !== 'object') return {};
+  const rec = input as Record<string, unknown>;
+  return {
+    locale: typeof rec.locale === 'string' ? rec.locale : undefined,
+    timeZone: typeof rec.timeZone === 'string' ? rec.timeZone : undefined,
+  };
+});
 
 const resultSchema = z.object({
   iso: z.string(),

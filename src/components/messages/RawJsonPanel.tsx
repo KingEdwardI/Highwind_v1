@@ -7,6 +7,11 @@ type RawJsonPanelProps = {
 
 export const RawJsonPanel = ({ value }: RawJsonPanelProps) => {
   if (!Array.isArray(value) || value.length === 0) return null;
+  // Prefer the final aggregate chunk if present, otherwise show the last non-aggregate line
+  const aggregate = [...value].reverse().find((v) => typeof v === 'object' && v !== null && (v as any).aggregate) as unknown | undefined;
+  const last = [...value].reverse().find((v) => typeof v === 'object' && v !== null && !(v as any).aggregate) as unknown | undefined;
+  const display = aggregate ?? last ?? value[value.length - 1];
+
   return (
     <details style={{ marginTop: 8 }}>
       <summary style={{ cursor: 'pointer' }}>
@@ -20,9 +25,9 @@ export const RawJsonPanel = ({ value }: RawJsonPanelProps) => {
         padding: 8 
       }}>
         <JsonViewer 
-          value={value as unknown}
+          value={display as unknown}
           theme="dark"
-          defaultInspectDepth={0}
+          defaultInspectDepth={1}
           indentWidth={2}
           enableClipboard={false}
           displayDataTypes={false}

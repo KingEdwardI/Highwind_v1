@@ -86,6 +86,7 @@ export const addMessageListener = {
       const baseUrl = OLLAMA_BASE_URL;
 
       let lastRaw: unknown = null;
+      let lineCount = 0;
       const startTime = Date.now();
       
       await chatStream({
@@ -104,11 +105,18 @@ export const addMessageListener = {
         },
         onRawLine: (obj) => {
           lastRaw = obj;
+          lineCount += 1;
+          listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: obj }));
         },
         onDone: (summary) => {
-          if (lastRaw !== null) {
-            listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: lastRaw }));
-          }
+          // Push a final aggregate chunk summarizing the stream
+          listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: {
+            aggregate: true,
+            provider: 'ollama',
+            lineCount,
+            last: lastRaw ?? null,
+            summary,
+          }}));
           
           // Capture timing and token metrics
           const responseTime = Date.now() - startTime;
