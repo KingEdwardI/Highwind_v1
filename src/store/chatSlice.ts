@@ -60,6 +60,70 @@ export const chatSlice = createSlice({
   name: 'chat',
   initialState,
   reducers: {
+    // Dev/Inspector: set entire message array (dangerous, but useful for debugging)
+    devSetMessages: (state, action: PayloadAction<Message[]>) => {
+      state.messages = action.payload;
+      state.lastActivity = new Date().toISOString();
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
+            lastActivity: state.lastActivity,
+          };
+        }
+      }
+    },
+    // Dev/Inspector: update a single message by id
+    devUpdateMessage: (state, action: PayloadAction<{ id: string; changes: Partial<Message> }>) => {
+      const { id, changes } = action.payload;
+      state.messages = state.messages.map(m => m.id === id ? { ...m, ...changes } : m);
+      state.lastActivity = new Date().toISOString();
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
+            lastActivity: state.lastActivity,
+          };
+        }
+      }
+    },
+    // Dev/Inspector: insert a message at index
+    devInsertMessageAt: (state, action: PayloadAction<{ index: number; message: Message }>) => {
+      const { index, message } = action.payload;
+      const messagesCopy = [...state.messages];
+      messagesCopy.splice(Math.max(0, Math.min(index, messagesCopy.length)), 0, message);
+      state.messages = messagesCopy;
+      state.lastActivity = new Date().toISOString();
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
+            lastActivity: state.lastActivity,
+          };
+        }
+      }
+    },
+    // Dev/Inspector: remove a message by id
+    devRemoveMessage: (state, action: PayloadAction<string>) => {
+      state.messages = state.messages.filter(m => m.id !== action.payload);
+      state.lastActivity = new Date().toISOString();
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
+            lastActivity: state.lastActivity,
+          };
+        }
+      }
+    },
     addMessage: (state, action: PayloadAction<Message>) => {
       state.messages = R.append(action.payload, state.messages);
       state.lastActivity = new Date().toISOString();
@@ -369,6 +433,41 @@ export const chatSlice = createSlice({
         }
       }
     },
+    // System message management
+    insertSystemMessage: (state, action: PayloadAction<{ content: string; replaceExisting?: boolean }>) => {
+      const { content, replaceExisting = false } = action.payload;
+      const systemMessageId = `system-${Date.now()}`;
+      
+      if (replaceExisting) {
+        // Remove existing system messages
+        state.messages = state.messages.filter(msg => msg.kind !== 'system');
+      }
+      
+      // Insert system message at the beginning
+      const systemMessage: Message = {
+        id: systemMessageId,
+        text: content,
+        isUser: false,
+        timestamp: new Date().toISOString(),
+        kind: 'system',
+        status: 'sent'
+      };
+      
+      state.messages = [systemMessage, ...state.messages];
+      
+      // Sync to current conversation
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
+            lastActivity: new Date().toISOString(),
+          };
+        }
+      }
+    },
+    
     // Legacy action for backwards compatibility - now creates a new conversation
     newConversation: (state) => {
       const now = new Date().toISOString();
@@ -426,7 +525,12 @@ export const {
   loadConversations,
   deleteConversation,
   setMessageError,
-  setMessageErrorDetails
+  setMessageErrorDetails,
+  insertSystemMessage,
+  devSetMessages,
+  devUpdateMessage,
+  devInsertMessageAt,
+  devRemoveMessage
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

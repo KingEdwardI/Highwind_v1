@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Box, Theme } from "@radix-ui/themes";
 import { Provider } from "react-redux";
 import "@radix-ui/themes/styles.css";
@@ -6,23 +6,57 @@ import "./App.css";
 import { SideMenu } from "./components/Sidebar";
 import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
-import { ChatArea } from "./components/ChatArea";
+import { MessagesView } from "./components/messages/MessagesView";
 import { ChatInput } from "./components/ChatInput";
+import PermissionDialog from "./components/PermissionDialog";
 import { store } from "./store";
 import { createThemeCSS } from "./theme";
+import { useAppDispatch, useAppSelector } from "./store/hooks";
+import { markPermissionAsked } from "./store/devSlice";
+import { setPermissionHandler } from "./tools/permissionBridge";
 
 function AppContent() {
+  const [permissionRequest, setPermissionRequest] = useState<{
+    toolName: string;
+    toolDescription?: string;
+    resolve: (granted: boolean) => void;
+  } | null>(null);
+  
+  const dispatch = useAppDispatch();
+  const currentConversationId = useAppSelector(state => state.chat.currentConversationId);
+
   useEffect(() => {
     // Apply custom theme CSS on component mount
     createThemeCSS();
     
     // Test Redux action to verify DevTools
     console.log('Testing Redux action...');
+    // Register permission handler bridge
+    setPermissionHandler((toolName, _description) => new Promise<boolean>((resolve) => {
+      setPermissionRequest({ toolName, resolve });
+    }));
   }, []);
 
   const handleHeaderSelection = (value: string) => {
     console.log(`Header selection changed: ${value}`);
     // Add your navigation logic here
+  };
+
+
+
+  const handlePermissionDecision = (granted: boolean, rememberChoice: boolean) => {
+    if (permissionRequest && currentConversationId) {
+      // Mark permission as asked if user wants to remember choice
+      if (rememberChoice) {
+        dispatch(markPermissionAsked({
+          conversationId: currentConversationId,
+          toolName: permissionRequest.toolName
+        }));
+      }
+      
+      permissionRequest.resolve(granted);
+      setPermissionRequest(null);
+    }
   };
 
   return (
@@ -60,7 +94,7 @@ function AppContent() {
             minWidth: 0,
           }}
         >
-          <ChatArea />
+          <MessagesView />
           <ChatInput />
         </Box>
 
@@ -68,6 +102,17 @@ function AppContent() {
           <StatusBar />
         </Box>
       </Box>
+
+      
+      {/* Permission Dialog */}
+      {permissionRequest && (
+        <PermissionDialog
+          isOpen={true}
+          toolName={permissionRequest.toolName}
+          toolDescription={permissionRequest.toolDescription}
+          onDecision={handlePermissionDecision}
+        />
+      )}
     </Theme>
   );
 }

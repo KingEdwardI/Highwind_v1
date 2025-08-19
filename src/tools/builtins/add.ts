@@ -4,15 +4,25 @@ const coerceNumbers = (input: unknown): number[] => {
   // Accept a variety of shapes: {a,b}, [..], {numbers:[..]}, {input:string}, string
   const nums: number[] = [];
   const tryPush = (v: unknown) => {
-    if (typeof v === 'number' && Number.isFinite(v)) nums.push(v);
-    else if (typeof v === 'string' && v.trim() !== '') {
-      const n = Number(v);
-      if (Number.isFinite(n)) nums.push(n);
+    if (typeof v === 'number' && Number.isFinite(v)) { nums.push(v); return; }
+    if (typeof v === 'string' && v.trim() !== '') {
+      const direct = Number(v);
+      if (Number.isFinite(direct)) { nums.push(direct); return; }
+      const match = v.match(/-?\d+(?:\.\d+)?/);
+      if (match) {
+        const m = Number(match[0]);
+        if (Number.isFinite(m)) nums.push(m);
+      }
     }
   };
 
   if (Array.isArray(input)) {
     for (const v of input) tryPush(v);
+    return nums;
+  }
+
+  if (typeof input === 'number' && Number.isFinite(input)) {
+    nums.push(input);
     return nums;
   }
 
@@ -45,7 +55,12 @@ const coerceNumbers = (input: unknown): number[] => {
 
 export const addTool: ToolDefinition<unknown, { sum: number }> = {
   name: 'add',
-  description: 'Return the sum of two numbers.',
+  description: 'Return the sum of numbers.',
+  title: 'Math: add',
+  category: 'text',
+  keywords: ['sum','math','add','numbers'],
+  aliases: ['sum','plus'],
+  requiresArgs: true,
   execute: async (args) => {
     const numbers = coerceNumbers(args);
     if (numbers.length === 0) {

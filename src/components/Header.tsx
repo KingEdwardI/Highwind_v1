@@ -1,11 +1,12 @@
-import { Flex, DropdownMenu, Button, Text, Box, Callout } from "@radix-ui/themes";
-import { ChevronDown, Cpu, Trash2, Plus } from "lucide-react";
+import { Flex, DropdownMenu, Button, Text, Box, Callout, Dialog, TextArea } from "@radix-ui/themes";
+import { ChevronDown, Cpu, Trash2, Plus, Hammer, FileJson, Syringe } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { requestOllamaModels, groupOllamaModels } from "../store/modelsSlice";
 import axios from "axios";
-import { setSelectedModel, clearMessages, createConversation } from "../store/chatSlice";
+import { setSelectedModel, clearMessages, createConversation, insertSystemMessage } from "../store/chatSlice";
 import { OLLAMA_PORT, OLLAMA_BASE_URL } from "../lib/config";
+import { ToolsModal } from "./ToolsModal";
 
 type HeaderProps = {
   onSelectionChange?: (value: string) => void;
@@ -19,11 +20,15 @@ const Header = ({
   onSelectionChange 
 }: HeaderProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [toolsModalOpen, setToolsModalOpen] = useState(false);
+  const [systemPromptOpen, setSystemPromptOpen] = useState(false);
+  const [systemPromptInput, setSystemPromptInput] = useState("");
 
   const dispatch = useAppDispatch();
   const { ollamaModels, isLoading } = useAppSelector((s) => s.models);
   const ollamaError = useAppSelector((s) => s.models.error);
-  const { selectedModel, messages } = useAppSelector((s) => s.chat);
+  const { selectedModel, messages, currentConversationId, conversations } = useAppSelector((s) => s.chat);
+  const { settings } = useAppSelector((s) => s.settings);
 
   // Find the last message with a model field in the current conversation
   const getLastActiveMessageModel = useMemo(() => {
@@ -37,6 +42,8 @@ const Header = ({
     // Fallback to the conversation's selected model if no valid model found
     return selectedModel;
   }, [messages, selectedModel]);
+
+  // Removed DEV badge indicator – no longer showing when profile differs from defaults
 
   useEffect(() => {
     // fire once on mount
@@ -100,6 +107,17 @@ const Header = ({
       dispatch(requestOllamaModels());
     } catch (e) {
       console.error('Failed to initiate pull', e);
+    }
+  };
+
+  const handleCopyConversation = async () => {
+    try {
+      const conv = currentConversationId ? conversations[currentConversationId] : null;
+      const payload = conv ?? { id: 'current', messages };
+      const text = JSON.stringify(payload, null, 2);
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      console.error('Failed to copy conversation JSON', e);
     }
   };
 
@@ -242,16 +260,16 @@ const Header = ({
               <div key={group.name}>
                 <DropdownMenu.Label style={{ marginLeft: '-12px'}}>{group.name}{isLoading ? ' (loading...)' : ''}</DropdownMenu.Label>
                 {group.models.map((modelName) => (
-                  <Flex key={modelName} align="center" justify="between" style={{ gap: 8 }}>
-                    <DropdownMenu.RadioItem value={modelName}>
+                  <DropdownMenu.RadioItem key={modelName} value={modelName}>
+                    <Flex align="center" justify="between" style={{ width: '100%', gap: 8 }}>
                       <Text style={{ fontFamily: mono }}>{modelName}</Text>
-                    </DropdownMenu.RadioItem>
-                    {!knownOllamaSet.has(modelName) && (
-                      <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); pullModel(modelName); }}>
-                        Pull
-                      </Button>
-                    )}
-                  </Flex>
+                      {!knownOllamaSet.has(modelName) && (
+                        <Button size="1" variant="soft" onClick={(e) => { e.stopPropagation(); pullModel(modelName); }}>
+                          Pull
+                        </Button>
+                      )}
+                    </Flex>
+                  </DropdownMenu.RadioItem>
                 ))}
                 {/* Quick pull button when model not present is handled outside. */}
                 {group.name !== ollamaGroups[ollamaGroups.length - 1]?.name && <DropdownMenu.Separator />}
@@ -275,8 +293,112 @@ const Header = ({
           </Callout.Root>
         </Box>
       )}
+      <Button
+        size="2"
+        variant="soft"
+        onClick={() => setToolsModalOpen(true)}
+        style={{
+          backgroundColor: "var(--blue-4)",
+          border: "1px solid var(--blue-7)",
+          color: "var(--blue-12)",
+          marginLeft: 8
+        }}
+      >
+        <Hammer size={16} />
+      </Button>
+
+      <Button
+        size="2"
+        variant="soft"
+        onClick={() => {
+          // Pre-populate with default prompt if available
+          setSystemPromptInput(settings.chat.systemMessage.defaultPrompt || "You are a helpful AI assistant.");
+          setSystemPromptOpen(true);
+        }}
+        title="Inject system message"
+        style={{
+          backgroundColor: "var(--green-4)",
+          border: "1px solid var(--green-7)",
+          color: "var(--green-12)",
+          marginLeft: 8
+        }}
+      >
+        <Syringe size={16} />
+      </Button>
+      
+      {/* DEV badge removed by design */}
       </Flex>
-      <HoldToClear />
+      <Flex align="center" gap="2">
+        <Button
+          size="2"
+          variant="soft"
+          onClick={handleCopyConversation}
+          title="Copy current conversation JSON"
+          style={{ paddingLeft: 10, paddingRight: 10 }}
+        >
+          <FileJson size={16} />
+        </Button>
+        <HoldToClear />
+      </Flex>
+      <ToolsModal
+        open={toolsModalOpen}
+        onOpenChange={setToolsModalOpen}
+      />
+      
+      {/* System Message Injection Dialog */}
+      <Dialog.Root open={systemPromptOpen} onOpenChange={setSystemPromptOpen}>
+        <Dialog.Content
+          style={{
+            maxWidth: '480px',
+            padding: '24px',
+            backgroundColor: 'var(--gray-2)',
+            border: '1px solid var(--gray-6)',
+          }}
+        >
+          <Dialog.Title style={{ marginBottom: '16px' }}>
+            Inject System Message
+          </Dialog.Title>
+          
+          <Text size="2" color="gray" style={{ display: 'block', marginBottom: '12px' }}>
+            Enter a system message to inject into the current conversation:
+          </Text>
+          
+          <TextArea
+            placeholder="You are a helpful AI assistant with expertise in..."
+            value={systemPromptInput}
+            onChange={(e) => setSystemPromptInput(e.target.value)}
+            rows={4}
+            style={{ 
+              width: '100%', 
+              marginBottom: '16px',
+              resize: 'vertical'
+            }}
+          />
+          
+          <Flex gap="2" justify="end">
+            <Button 
+              variant="outline"
+              onClick={() => setSystemPromptOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => {
+                if (systemPromptInput.trim()) {
+                  dispatch(insertSystemMessage({ 
+                    content: systemPromptInput.trim(),
+                    replaceExisting: false 
+                  }));
+                  setSystemPromptOpen(false);
+                }
+              }}
+              disabled={!systemPromptInput.trim()}
+            >
+              Inject
+            </Button>
+          </Flex>
+        </Dialog.Content>
+      </Dialog.Root>
     </Flex>
   );
 };

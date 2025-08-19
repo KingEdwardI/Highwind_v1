@@ -7,6 +7,7 @@ import { modelsListenerMiddleware } from './modelsListeners.ts';
 import { loggingMiddleware, errorLoggingMiddleware } from './loggingMiddleware';
 import { toolSlice } from './toolSlice.ts';
 import { toolListenerMiddleware } from './toolListeners.ts';
+import { devSlice } from './devSlice.ts';
 import { registerBuiltinTools } from '../tools/registerBuiltins';
 
 export const store = configureStore({
@@ -15,6 +16,7 @@ export const store = configureStore({
     models: modelsSlice.reducer,
     settings: settingsSlice.reducer,
     tools: toolSlice.reducer,
+    dev: devSlice.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

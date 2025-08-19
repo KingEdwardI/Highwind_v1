@@ -2,9 +2,11 @@ import { Box, Flex, TextArea, Button } from "@radix-ui/themes";
 import { Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { addMessage, setIsTyping, cancelResponse } from "../store/chatSlice";
+import { addMessage, setIsTyping, cancelResponse, insertSystemMessage } from "../store/chatSlice";
 import { invokeTool } from "../store/toolSlice";
 import { useDebounce } from "../hooks/useDebounce";
+import { CommandMenu, useCommandItems } from "./CommandMenu";
+import { CommandInspector } from "./CommandInspector";
 
 const ChatInput = () => {
   const [message, setMessage] = useState("");
@@ -12,10 +14,16 @@ const ChatInput = () => {
   const { selectedModel, isLoading, activeAbortId } = useAppSelector((state) => state.chat);
   const { ollamaModels } = useAppSelector((state) => state.models);
   const canSend = !!message.trim() && !isLoading && !activeAbortId && ollamaModels.includes(selectedModel);
+  const [showMenu, setShowMenu] = useState(false);
+  const [menuIndex, setMenuIndex] = useState(0);
+  const [inspector, setInspector] = useState<{ name: string; description?: string } | null>(null);
+  const menuItems = useCommandItems(useDebounce(message, 50));
+
   const handleSendMessage = () => {
     if (message.trim() && !isLoading && !activeAbortId) {
-      // Slash-command for tools: /tool-name {json}
-      if (message.trim().startsWith('/')) {
+      // Command for tools: :tool-name {json}
+      const trimmed = message.trim();
+      if (trimmed.startsWith(':')) {
         const firstSpace = message.indexOf(' ');
         const rawName = firstSpace === -1 ? message.slice(1) : message.slice(1, firstSpace);
         const argsText = firstSpace === -1 ? '' : message.slice(firstSpace + 1).trim();
@@ -26,16 +34,32 @@ const ChatInput = () => {
           if (looksJson) {
             try { args = JSON.parse(argsText); } catch { args = { input: argsText }; }
           } else {
-            // Support "/add 2 3" or "/add 2,3"
+            // Support ":add 2 3" or ":add 2,3"
             const tokens = argsText.split(/[\s,]+/).filter(Boolean);
             args = tokens;
           }
         }
         const id = Date.now().toString();
-        dispatch(invokeTool({ id, name: rawName, args, timestamp: new Date().toISOString() }));
+        dispatch(invokeTool({ id, name: rawName, args, timestamp: new Date().toISOString(), initiatedBy: 'user' }));
         setMessage("");
+        setShowMenu(false);
         return;
       }
+      
+      // Command for system messages: :system <message>
+      if (trimmed.startsWith(':system ')) {
+        const systemContent = trimmed.slice(8).trim(); // Remove ':system ' prefix
+        if (systemContent) {
+          dispatch(insertSystemMessage({ 
+            content: systemContent,
+            replaceExisting: false 
+          }));
+          setMessage("");
+          setShowMenu(false);
+          return;
+        }
+      }
+      
       dispatch(addMessage({
         id: Date.now().toString(),
         text: message.trim(),
@@ -48,7 +72,31 @@ const ChatInput = () => {
     }
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const caretAtStart = event.currentTarget.selectionStart === 0;
+
+    // Menu keyboard controls
+    if (showMenu && message.startsWith(':')) {
+      if (event.key === 'ArrowDown') { setMenuIndex((i) => (menuItems.length ? (i + 1) % menuItems.length : 0)); event.preventDefault(); return; }
+      if (event.key === 'ArrowUp') { setMenuIndex((i) => (menuItems.length ? (i - 1 + menuItems.length) % menuItems.length : 0)); event.preventDefault(); return; }
+      if (event.key === 'Escape') { setShowMenu(false); return; }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const picked = menuItems[menuIndex];
+        if (!picked) return;
+        if ((event.metaKey || event.ctrlKey) && !picked.requiresArgs) {
+          const id = Date.now().toString();
+          dispatch(invokeTool({ id, name: picked.name, args: {}, timestamp: new Date().toISOString() }));
+          setShowMenu(false);
+          setMessage('');
+          return;
+        }
+        setMessage(`:${picked.name} `);
+        setShowMenu(false);
+        return;
+      }
+    }
+
     if (event.key === 'Enter') {
       if (event.shiftKey) {
         // allow newline
@@ -57,6 +105,7 @@ const ChatInput = () => {
       event.preventDefault();
       handleSendMessage();
     }
+    if (event.key === ':' && caretAtStart) setShowMenu(true);
   };
 
   const handleMessageChange = (value: string) => {
@@ -73,7 +122,8 @@ const ChatInput = () => {
     <Box style={{
       padding: "12px var(--space-page-x)",
       backgroundColor: "var(--gray-1)",
-      borderTop: "1px solid var(--gray-6)"
+      borderTop: "1px solid var(--gray-6)",
+      position: 'relative'
     }}>
       <Flex gap="2" align="center">
         <TextArea 
@@ -84,6 +134,35 @@ const ChatInput = () => {
           onKeyDown={handleKeyDown}
           size="2"
           rows={1}
+        />
+        <CommandMenu
+          query={message}
+          visible={showMenu && message.startsWith(':')}
+          index={menuIndex}
+          onIndex={setMenuIndex}
+          onPick={(c) => {
+            setMessage(`:${c.name} `);
+            setShowMenu(false);
+          }}
+        />
+        <CommandInspector
+          name={inspector?.name || ''}
+          description={inspector?.description}
+          visible={!!inspector}
+          onClose={() => setInspector(null)}
+          onRun={(raw) => {
+            const text = String(raw ?? '').trim();
+            const looksJson = text.startsWith('{') || text.startsWith('[') || text.includes(':');
+            let args: unknown = {};
+            if (text) {
+              if (looksJson) { try { args = JSON.parse(text); } catch { args = { input: text }; } }
+              else { args = text.split(/[\s,]+/).filter(Boolean); }
+            }
+            const id = Date.now().toString();
+            dispatch(invokeTool({ id, name: inspector!.name, args, timestamp: new Date().toISOString() }));
+            setInspector(null);
+            setMessage('');
+          }}
         />
         {!activeAbortId && (
         <Button 

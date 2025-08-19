@@ -1,6 +1,9 @@
 import { createListenerMiddleware } from '@reduxjs/toolkit';
-import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, switchConversation, deleteConversation, newConversation, Conversation, setMessageError } from './chatSlice';
+import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, switchConversation, deleteConversation, newConversation, Conversation, setMessageError, insertSystemMessage, clearMessages, devSetMessages, devUpdateMessage, devInsertMessageAt, devRemoveMessage } from './chatSlice';
 import { chatStream, OllamaMessage } from '../lib/ollama';
+import { listToolDefs } from '../tools/registry';
+import { detectToolCalls } from '../lib/toolCall';
+import { invokeTool } from './toolSlice';
 
 export const chatListenerMiddleware = createListenerMiddleware();
 
@@ -173,12 +176,46 @@ chatListenerMiddleware.startListening({
       if (isOpenAI) return; // leave OpenAI for later
 
       // Build history: include prior context but strip assistant error messages from context sent to the model
-      const history: OllamaMessage[] = messages
-        .filter((m: any) => !(m && m.isUser === false && m.model === 'Error'))
-        .map((m: any) => ({
-          role: m.isUser ? 'user' : 'assistant',
-          content: m.text,
-        }));
+      // Prepend a lightweight system hint that tools exist, with a simple call format
+      const toolDefs = listToolDefs();
+      const toolsInstruction = toolDefs.length > 0
+        ? `You can call tools by emitting a single <call tool="TOOL_NAME">{JSON_ARGS}</call> block when appropriate. Available tools: ` +
+          toolDefs.map(t => `${t.name} - ${t.description}`).join('; ')
+        : '';
+
+      const history: OllamaMessage[] = (
+        (toolsInstruction
+          ? [{ role: 'system', content: toolsInstruction } as OllamaMessage]
+          : []
+        ).concat(
+          messages
+            .filter((m: any) => {
+              // Filter out error messages from being sent to assistant
+              if (!m) return false;
+              
+              // Keep all user messages
+              if (m.isUser) return true;
+              
+              // Filter out assistant messages that are errors
+              if (m.isUser === false) {
+                // Remove messages with Error model
+                if (m.model === 'Error') return false;
+                
+                // Remove messages with failed status
+                if (m.status === 'failed') return false;
+                
+                // Remove messages that have error details
+                if (m.errorDetails) return false;
+              }
+              
+              return true;
+            })
+            .map((m: any) => ({
+              role: m.isUser ? 'user' : 'assistant',
+              content: m.text,
+            }))
+        )
+      ) as OllamaMessage[];
 
       // Placeholder assistant message
       const assistantId = Date.now().toString();
@@ -231,6 +268,26 @@ chatListenerMiddleware.startListening({
             responseTime 
           }));
           
+          // If the assistant emitted any tool calls, dispatch them now
+          const stateNow = listenerApi.getState() as any;
+          const assistantMsg = stateNow.chat.messages.find((m: any) => m.id === assistantId);
+          const text: string = assistantMsg?.text || '';
+          const calls = detectToolCalls(text);
+
+          if (calls.length > 0) {
+            let seq = 0;
+            for (const call of calls) {
+              const toolMsgId = `${assistantId}:tool:${call.name}:${Date.now()}:${seq++}`;
+              listenerApi.dispatch(invokeTool({
+                id: toolMsgId,
+                name: call.name,
+                args: call.args,
+                timestamp: new Date().toISOString(),
+                initiatedBy: 'assistant',
+              }));
+            }
+          }
+
           listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'sent' }));
           listenerApi.dispatch(setLoading(false));
           listenerApi.dispatch(setActiveAbortId(null));
@@ -304,6 +361,39 @@ const persistConversations = (_action: any, listenerApi: any) => {
   saveConversationsToStorage(conversations);
 };
 
+// Handle system message injection for new conversations
+chatListenerMiddleware.startListening({
+  actionCreator: createConversation,
+  effect: async (_action, listenerApi) => {
+    const state = listenerApi.getState() as any;
+    const settings = state.settings?.settings;
+    
+    if (settings?.chat?.systemMessage?.enabled && settings?.chat?.systemMessage?.defaultPrompt) {
+      // Inject system message after conversation creation
+      listenerApi.dispatch(insertSystemMessage({ 
+        content: settings.chat.systemMessage.defaultPrompt,
+        replaceExisting: false
+      }));
+    }
+  }
+});
+
+chatListenerMiddleware.startListening({
+  actionCreator: newConversation,
+  effect: async (_action, listenerApi) => {
+    const state = listenerApi.getState() as any;
+    const settings = state.settings?.settings;
+    
+    if (settings?.chat?.systemMessage?.enabled && settings?.chat?.systemMessage?.defaultPrompt) {
+      // Inject system message after conversation creation
+      listenerApi.dispatch(insertSystemMessage({ 
+        content: settings.chat.systemMessage.defaultPrompt,
+        replaceExisting: false
+      }));
+    }
+  }
+});
+
 // Listen for all conversation-related changes and persist
 chatListenerMiddleware.startListening({
   actionCreator: addMessage,
@@ -342,6 +432,38 @@ chatListenerMiddleware.startListening({
 
 chatListenerMiddleware.startListening({
   actionCreator: newConversation,
+  effect: persistConversations,
+});
+
+chatListenerMiddleware.startListening({
+  actionCreator: insertSystemMessage,
+  effect: persistConversations,
+});
+
+// Persist when messages are cleared via the UI (trash button)
+chatListenerMiddleware.startListening({
+  actionCreator: clearMessages,
+  effect: persistConversations,
+});
+
+// Persist when dev/inspector mutates conversation
+chatListenerMiddleware.startListening({
+  actionCreator: devSetMessages,
+  effect: persistConversations,
+});
+
+chatListenerMiddleware.startListening({
+  actionCreator: devUpdateMessage,
+  effect: persistConversations,
+});
+
+chatListenerMiddleware.startListening({
+  actionCreator: devInsertMessageAt,
+  effect: persistConversations,
+});
+
+chatListenerMiddleware.startListening({
+  actionCreator: devRemoveMessage,
   effect: persistConversations,
 });
 

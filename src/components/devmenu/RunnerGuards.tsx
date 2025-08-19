@@ -1,0 +1,39 @@
+import { Flex, Switch, Text, TextField } from '@radix-ui/themes';
+import SectionCard from './SectionCard';
+
+type RunnerGuardsProps = {
+  timeoutMs: number;
+  maxOutputKB: number;
+  maxParallel: number;
+  dryRun: boolean;
+  onChange: (field: 'timeoutMs' | 'maxOutputKB' | 'maxParallel' | 'dryRun', value: number | boolean) => void;
+};
+
+const RunnerGuards = ({ timeoutMs, maxOutputKB, maxParallel, dryRun, onChange }: RunnerGuardsProps) => {
+  return (
+    <SectionCard title="Runner Guards">
+      <Flex direction="column" gap="2">
+        <Flex align="center" justify="between" gap="3">
+          <Text size="2" style={{ width: 140 }}>Timeout (ms)</Text>
+          <TextField.Root type="number" size="1" value={timeoutMs.toString()} onChange={(e) => onChange('timeoutMs', parseInt(e.target.value) || 10000)} style={{ width: 96 }} />
+        </Flex>
+        <Flex align="center" justify="between" gap="3">
+          <Text size="2" style={{ width: 140 }}>Max Output (KB)</Text>
+          <TextField.Root type="number" size="1" value={maxOutputKB.toString()} onChange={(e) => onChange('maxOutputKB', parseInt(e.target.value) || 1024)} style={{ width: 96 }} />
+        </Flex>
+        <Flex align="center" justify="between" gap="3">
+          <Text size="2" style={{ width: 140 }}>Max Parallel</Text>
+          <TextField.Root type="number" size="1" value={maxParallel.toString()} onChange={(e) => onChange('maxParallel', parseInt(e.target.value) || 3)} style={{ width: 96 }} />
+        </Flex>
+        <Flex align="center" justify="between" gap="3">
+          <Text size="2" style={{ width: 140 }}>Dry Run Mode</Text>
+          <Switch checked={dryRun} onCheckedChange={(checked) => onChange('dryRun', checked)} size="1" />
+        </Flex>
+      </Flex>
+    </SectionCard>
+  );
+};
+
+export default RunnerGuards;
+
+

@@ -20,6 +20,10 @@ export interface AppSettings {
   chat: {
     maxTokens: number;
     temperature: number;
+    systemMessage: {
+      enabled: boolean;
+      defaultPrompt: string;
+    };
   };
 }
 
@@ -42,6 +46,10 @@ const defaultSettings: AppSettings = {
   chat: {
     maxTokens: 2048,
     temperature: 0.7,
+    systemMessage: {
+      enabled: false,
+      defaultPrompt: "You are a helpful AI assistant.",
+    },
   },
 };
 

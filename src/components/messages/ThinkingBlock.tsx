@@ -1,20 +1,14 @@
 import { Text, Box, Flex, Spinner, Button } from "@radix-ui/themes";
 import { Brain, ChevronUp } from "lucide-react";
-import { parseMessageText, hasThinkBlocks } from "../lib/messageParser";
 import { useRef, type CSSProperties } from "react";
 
-interface MessageContentProps {
-  text: string;
-  isUser?: boolean;
-}
-
-interface ThinkingBlockProps {
+export interface ThinkingBlockProps {
   content: string;
   isIncomplete?: boolean;
   style?: CSSProperties;
 }
 
-const ThinkingBlock = ({ content, isIncomplete = false, style }: ThinkingBlockProps) => {
+export const ThinkingBlock = ({ content, isIncomplete = false, style }: ThinkingBlockProps) => {
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   const handleMinimize = () => {
@@ -85,60 +79,4 @@ const ThinkingBlock = ({ content, isIncomplete = false, style }: ThinkingBlockPr
   );
 };
 
-const MessageContent = ({ text, isUser = false }: MessageContentProps) => {
-  // For user messages, always render as plain text
-  if (isUser || !hasThinkBlocks(text)) {
-    return <Text size="2">{text}</Text>;
-  }
 
-  const parsedParts = parseMessageText(text);
-
-  return (
-    <Box>
-      {parsedParts.map((part, index) => {
-        if (part.type === 'text') {
-          // Check if previous part was a thinking block
-          const prevPart = index > 0 ? parsedParts[index - 1] : null;
-          const isPrevThinking = prevPart?.type === 'think';
-          
-          // Trim leading whitespace for first part or parts that follow thinking blocks
-          let content = part.content;
-          if (index === 0 || isPrevThinking) {
-            content = content.trimStart();
-          }
-          
-          // Skip rendering if content is empty after trimming
-          if (!content) {
-            return null;
-          }
-          
-          return (
-            <Text key={index} size="2" style={{ whiteSpace: 'pre-wrap' }}>
-              {content}
-            </Text>
-          );
-        }
-
-        if (part.type === 'think') {
-          const isIncomplete = part.isIncomplete;
-          
-          return (
-            <ThinkingBlock 
-              key={index}
-              content={part.content}
-              isIncomplete={isIncomplete}
-              style={{
-                marginTop: parsedParts.length > 1 ? 12 : 0,
-                marginBottom: index < parsedParts.length - 1 ? 12 : 0
-              }}
-            />
-          );
-        }
-
-        return null;
-      })}
-    </Box>
-  );
-};
-
-export { MessageContent };

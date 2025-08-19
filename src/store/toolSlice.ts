@@ -5,6 +5,7 @@ export interface ToolInvocation {
   name: string;
   args: unknown;
   timestamp: string;
+  initiatedBy?: 'user' | 'assistant';
 }
 
 export interface ToolResultMessage {

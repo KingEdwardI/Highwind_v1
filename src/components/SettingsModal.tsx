@@ -32,6 +32,8 @@ const SettingsModal = () => {
     showTimestamps: settings.appearance.showTimestamps,
     maxTokens: settings.chat.maxTokens,
     temperature: settings.chat.temperature,
+    systemMessageEnabled: settings.chat.systemMessage.enabled,
+    systemMessagePrompt: settings.chat.systemMessage.defaultPrompt,
   });
   
   // Connection test state
@@ -49,7 +51,11 @@ const SettingsModal = () => {
     }));
     dispatch(updateChatSettings({ 
       maxTokens: localSettings.maxTokens,
-      temperature: localSettings.temperature 
+      temperature: localSettings.temperature,
+      systemMessage: {
+        enabled: localSettings.systemMessageEnabled,
+        defaultPrompt: localSettings.systemMessagePrompt,
+      },
     }));
     
     dispatch(closeSettingsModal());
@@ -63,6 +69,8 @@ const SettingsModal = () => {
       showTimestamps: settings.appearance.showTimestamps,
       maxTokens: settings.chat.maxTokens,
       temperature: settings.chat.temperature,
+      systemMessageEnabled: settings.chat.systemMessage.enabled,
+      systemMessagePrompt: settings.chat.systemMessage.defaultPrompt,
     });
     setConnectionStatus('idle');
     setConnectionError('');
@@ -118,7 +126,9 @@ const SettingsModal = () => {
     localSettings.autoScroll !== settings.appearance.autoScroll ||
     localSettings.showTimestamps !== settings.appearance.showTimestamps ||
     localSettings.maxTokens !== settings.chat.maxTokens ||
-    localSettings.temperature !== settings.chat.temperature;
+    localSettings.temperature !== settings.chat.temperature ||
+    localSettings.systemMessageEnabled !== settings.chat.systemMessage.enabled ||
+    localSettings.systemMessagePrompt !== settings.chat.systemMessage.defaultPrompt;
 
   return (
     <Dialog.Root open={isModalOpen} onOpenChange={handleClose}>
@@ -313,6 +323,48 @@ const SettingsModal = () => {
                   <Text size="1" color="gray">Focused</Text>
                   <Text size="1" color="gray">Creative</Text>
                 </Flex>
+              </Box>
+            </Flex>
+          </Box>
+
+          <Separator style={{ margin: '16px 0' }} />
+
+          {/* System Messages */}
+          <Box>
+            <Heading size="3" style={{ marginBottom: '16px' }}>System Messages</Heading>
+            <Flex direction="column" gap="3">
+              <Flex justify="between" align="center">
+                <Box>
+                  <Text size="2" weight="medium">Auto-insert system message</Text>
+                  <Text size="1" color="gray" style={{ display: 'block', marginTop: '2px' }}>
+                    Automatically add system message to new conversations
+                  </Text>
+                </Box>
+                <Switch
+                  checked={localSettings.systemMessageEnabled}
+                  onCheckedChange={(checked) => setLocalSettings(prev => ({ 
+                    ...prev, 
+                    systemMessageEnabled: checked 
+                  }))}
+                />
+              </Flex>
+              
+              <Box>
+                <Text size="2" weight="medium" style={{ display: 'block', marginBottom: '8px' }}>
+                  Default system prompt
+                </Text>
+                <TextField.Root
+                  placeholder="You are a helpful AI assistant."
+                  value={localSettings.systemMessagePrompt}
+                  onChange={(e) => setLocalSettings(prev => ({ 
+                    ...prev, 
+                    systemMessagePrompt: (e.target as HTMLInputElement).value 
+                  }))}
+                  style={{ width: '100%' }}
+                />
+                <Text size="1" color="gray" style={{ display: 'block', marginTop: '4px' }}>
+                  Use :system &lt;message&gt; to insert system messages manually
+                </Text>
               </Box>
             </Flex>
           </Box>

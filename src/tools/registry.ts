@@ -18,4 +18,8 @@ export const registerTools = (tools: RegisteredTool[]) => {
   for (const tool of tools) registerTool(tool);
 };
 
+export const listToolDefs = (): RegisteredTool[] => {
+  return Array.from(toolRegistry.values());
+};
+
 
