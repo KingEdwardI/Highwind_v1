@@ -1,8 +1,9 @@
 import { Flex, Box, Text, Button, ScrollArea } from "@radix-ui/themes";
 import { ChevronRight, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { createConversation, switchConversation } from "../store/chatSlice";
+import { updateAppearance } from "../store/settingsSlice";
 
 const ROW_HEIGHT_PX = 36; // approximate row height for chat items
 const MAX_VISIBLE_ROWS = 7;
@@ -11,7 +12,8 @@ const SideMenu = () => {
   const dispatch = useAppDispatch();
   const { conversations, currentConversationId } = useAppSelector((s) => s.chat);
 
-  const [expanded, setExpanded] = useState(false); // collapsed by default (no persistence)
+  const { settings } = useAppSelector((s) => s.settings);
+  const expanded = settings.appearance.sidebarExpanded ?? false;
 
   const chats = useMemo(() => {
     return Object.values(conversations)
@@ -27,7 +29,7 @@ const SideMenu = () => {
       height="100%"
       style={{ 
         borderRight: "1px solid var(--gray-6)",
-        padding: "var(--space-page-y) 12px",
+        padding: "var(--space-page-y) calc(var(--space-page-x) - 12px)",
         backgroundColor: "var(--gray-2)"
       }}
     >
@@ -45,7 +47,7 @@ const SideMenu = () => {
           <Button
             variant="ghost"
             size="1"
-            onClick={() => setExpanded((v) => !v)}
+            onClick={() => dispatch(updateAppearance({ sidebarExpanded: !expanded }))}
             aria-label={expanded ? "Collapse chats" : "Expand chats"}
             title={expanded ? "Collapse" : "Expand"}
             style={{ padding: 6 }}

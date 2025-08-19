@@ -8,6 +8,7 @@ export interface AppSettings {
     autoScroll: boolean;
     showTimestamps: boolean;
     theme: 'dark' | 'light' | 'auto';
+    sidebarExpanded?: boolean; // persisted UI state
   };
   
   // API Credentials
@@ -33,6 +34,7 @@ const defaultSettings: AppSettings = {
     autoScroll: true,
     showTimestamps: false,
     theme: 'dark',
+    sidebarExpanded: false,
   },
   credentials: {
     openaiApiKey: '',

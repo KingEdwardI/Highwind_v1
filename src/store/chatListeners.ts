@@ -1,5 +1,5 @@
 import { createListenerMiddleware } from '@reduxjs/toolkit';
-import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, switchConversation, deleteConversation, newConversation, Conversation } from './chatSlice';
+import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, switchConversation, deleteConversation, newConversation, Conversation, setMessageError } from './chatSlice';
 import { chatStream, OllamaMessage } from '../lib/ollama';
 
 export const chatListenerMiddleware = createListenerMiddleware();
@@ -10,9 +10,59 @@ const controllerMap = new Map<string, AbortController>();
 // Conversation persistence helpers
 const CONVERSATIONS_STORAGE_KEY = 'highwind-conversations';
 
+// Convert unknown error into a structured, serializable object for UI
+const extractErrorDetails = (error: unknown): Record<string, unknown> => {
+  const details: Record<string, unknown> = {};
+  if (error instanceof Error) {
+    details.name = error.name;
+    details.message = error.message;
+    if (error.stack) details.stack = error.stack;
+  } else if (typeof error === 'string') {
+    details.message = error;
+  } else if (typeof error === 'object' && error !== null) {
+    try {
+      // Shallow spread may bring useful enumerable props
+      Object.assign(details, error as Record<string, unknown>);
+    } catch {}
+  }
+  // Axios-like fields if present
+  const anyErr = error as any;
+  if (anyErr) {
+    if (anyErr.code && typeof anyErr.code === 'string') details.code = anyErr.code;
+    if (anyErr.response) {
+      details.response = {
+        status: anyErr.response.status,
+        statusText: anyErr.response.statusText,
+        data: anyErr.response.data,
+        headers: anyErr.response.headers,
+      };
+    }
+    if (anyErr.request && anyErr.request.url) {
+      details.request = { url: anyErr.request.url };
+    }
+  }
+  return details;
+};
+
+// Remove heavy/transient fields before persisting to localStorage
+const sanitizeConversationsForStorage = (conversations: Record<string, Conversation>): Record<string, Conversation> => {
+  const cleaned: Record<string, Conversation> = {};
+  Object.entries(conversations).forEach(([id, conv]) => {
+    cleaned[id] = {
+      ...conv,
+      messages: (conv.messages || []).map((m: any) => {
+        const { raw, errorDetails, ...rest } = m || {};
+        return rest;
+      })
+    } as Conversation;
+  });
+  return cleaned;
+};
+
 const saveConversationsToStorage = (conversations: Record<string, Conversation>) => {
   try {
-    localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(conversations));
+    const sanitized = sanitizeConversationsForStorage(conversations);
+    localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(sanitized));
   } catch (error) {
     console.warn('Failed to persist conversations to localStorage:', error);
   }
@@ -29,7 +79,7 @@ const migrateOldMessages = (): Record<string, Conversation> => {
         const conversation: Conversation = {
           id: conversationId,
           title: new Date().toLocaleString(),
-          messages,
+          messages: (messages as any[]).map((m: any) => { const { raw, errorDetails, ...rest } = m || {}; return rest; }),
           createdAt: now,
           lastActivity: now,
           totalTokens: messages.reduce((total: number, msg: any) => total + (msg.tokens || 0), 0),
@@ -62,7 +112,7 @@ const loadConversationsFromStorage = (): Record<string, Conversation> => {
           validatedConversations[id] = {
             id: conv.id,
             title: conv.title || new Date(conv.createdAt || Date.now()).toLocaleString(),
-            messages: conv.messages,
+            messages: (conv.messages || []).map((m: any) => { const { raw, errorDetails, ...rest } = m || {}; return rest; }),
             createdAt: conv.createdAt || new Date().toISOString(),
             lastActivity: conv.lastActivity || conv.createdAt || new Date().toISOString(),
             totalTokens: conv.totalTokens || 0,
@@ -122,11 +172,13 @@ chatListenerMiddleware.startListening({
       const isOpenAI = openAIModels.has(selectedModel);
       if (isOpenAI) return; // leave OpenAI for later
 
-      // Build history ending with the latest user message only; include prior context
-      const history: OllamaMessage[] = messages.map((m: any) => ({
-        role: m.isUser ? 'user' : 'assistant',
-        content: m.text,
-      }));
+      // Build history: include prior context but strip assistant error messages from context sent to the model
+      const history: OllamaMessage[] = messages
+        .filter((m: any) => !(m && m.isUser === false && m.model === 'Error'))
+        .map((m: any) => ({
+          role: m.isUser ? 'user' : 'assistant',
+          content: m.text,
+        }));
 
       // Placeholder assistant message
       const assistantId = Date.now().toString();
@@ -185,16 +237,34 @@ chatListenerMiddleware.startListening({
           controllerMap.delete(assistantId);
         },
         onError: (err) => {
-          listenerApi.dispatch(setError(err instanceof Error ? err.message : 'Failed to stream from Ollama'));
-          listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'failed' }));
+          const errMsg = err instanceof Error ? err.message : 'Failed to stream from Ollama';
+          listenerApi.dispatch(setError(errMsg));
+          // Mark the placeholder assistant message as failed with details (avoid double message)
+          listenerApi.dispatch(setMessageError({ id: assistantId, message: errMsg, details: extractErrorDetails(err) }));
           listenerApi.dispatch(setLoading(false));
           listenerApi.dispatch(setActiveAbortId(null));
           controllerMap.delete(assistantId);
         }
       });
     } catch (error) {
-      listenerApi.dispatch(setError(error instanceof Error ? error.message : 'Failed to send message'));
-      listenerApi.dispatch(updateMessageStatus({ id: message.id, status: 'failed' }));
+      const errMsg = error instanceof Error ? error.message : 'Failed to send message';
+      listenerApi.dispatch(setError(errMsg));
+      // Mark the last assistant placeholder if exists; otherwise create a minimal assistant error
+      const state = listenerApi.getState() as any;
+      const lastMsg = [...state.chat.messages].reverse().find((m: any) => !m.isUser);
+      if (lastMsg) {
+        listenerApi.dispatch(setMessageError({ id: lastMsg.id, message: errMsg, details: extractErrorDetails(error) }));
+      } else {
+        listenerApi.dispatch(addMessage({
+          id: `${message.id}-error`,
+          text: `Error: ${errMsg}`,
+          isUser: false,
+          timestamp: new Date().toISOString(),
+          status: 'failed',
+          model: 'Error',
+          errorDetails: extractErrorDetails(error),
+        }));
+      }
     } finally {
       listenerApi.dispatch(setLoading(false));
     }
@@ -213,6 +283,15 @@ chatListenerMiddleware.startListening({
     controllerMap.delete(abortId);
     // Mark as failed and reset
     listenerApi.dispatch(updateMessageStatus({ id: abortId, status: 'failed' }));
+    // Append a small system line indicating cancellation
+    listenerApi.dispatch(addMessage({
+      id: `${abortId}-canceled`,
+      text: 'Generation canceled',
+      isUser: false,
+      timestamp: new Date().toISOString(),
+      status: 'sent',
+      model: 'System',
+    }));
     listenerApi.dispatch(setActiveAbortId(null));
     listenerApi.dispatch(setLoading(false));
   }

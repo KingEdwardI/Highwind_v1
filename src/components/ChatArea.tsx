@@ -1,8 +1,10 @@
-import { Box, Flex, Text, Spinner, ScrollArea } from "@radix-ui/themes";
+import { Box, Flex, Text, Spinner, ScrollArea, Button } from "@radix-ui/themes";
+import { AlertTriangle } from "lucide-react";
 import { JsonViewer } from "@textea/json-viewer";
 import { MessageCircle, ArrowDown } from "lucide-react";
 import { useAppSelector } from "../store/hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MessageContent } from "./MessageContent";
 
 const ChatArea = () => {
   const { messages } = useAppSelector(state => state.chat);
@@ -19,14 +21,23 @@ const ChatArea = () => {
     const viewport = root.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement | null;
     if (!viewport) return;
 
-    const onScroll = () => {
+    let rafId: number | null = null;
+    const measure = () => {
       const distanceFromBottom = viewport.scrollHeight - (viewport.scrollTop + viewport.clientHeight);
       setPinnedToBottom(distanceFromBottom < 64);
+      rafId = null;
     };
-    viewport.addEventListener('scroll', onScroll);
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(measure);
+    };
+    viewport.addEventListener('scroll', onScroll, { passive: true });
     // Initialize pinned state
     onScroll();
-    return () => viewport.removeEventListener('scroll', onScroll);
+    return () => {
+      viewport.removeEventListener('scroll', onScroll as EventListener);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Compose a lightweight key for the last message so we scroll during streaming
@@ -38,7 +49,7 @@ const ChatArea = () => {
   useEffect(() => {
     if (!settings.appearance.autoScroll) return;
     if (!pinnedToBottom) return;
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    bottomRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
   }, [lastProgressKey, settings.appearance.autoScroll, pinnedToBottom]);
 
   const formatTimestamp = (timestamp: string) => {
@@ -54,7 +65,7 @@ const ChatArea = () => {
     <Box style={{ 
       flex: 1,
       minHeight: 0,
-      padding: "0 16px",
+      padding: "0 var(--space-page-x)",
       position: 'relative'
     }}>
       <ScrollArea ref={scrollRootRef} scrollbars="vertical" type="auto" style={{ height: "100%", paddingRight: "var(--gutter-scrollbar)" }} className="chat-scroll">
@@ -98,22 +109,58 @@ const ChatArea = () => {
                 
                 {/* Message bubble */}
                 <Box style={{
-                  maxWidth: "70%",
+                  maxWidth: "85%",
                   padding: "12px 16px",
                   borderRadius: "12px",
-                  backgroundColor: msg.isUser ? "var(--accent-9)" : "var(--gray-4)",
-                  color: msg.isUser ? "var(--accent-contrast)" : "var(--gray-12)"
+                  backgroundColor: msg.isUser
+                    ? "var(--accent-9)"
+                    : msg.status === 'failed'
+                      ? "color-mix(in oklab, var(--red-4) 70%, transparent)"
+                      : "var(--gray-4)",
+                  color: msg.isUser ? "var(--accent-contrast)" : "var(--gray-12)",
+                  border: msg.status === 'failed' ? '1px solid var(--red-7)' : undefined
                 }}>
+                  {(!msg.isUser && msg.status === 'failed') && (
+                    <Flex align="center" gap="2" style={{ marginBottom: 6, color: 'var(--red-11)' }}>
+                      <AlertTriangle size={14} />
+                      <Text size="1" style={{ color: 'var(--red-11)' }}>Delivery failed</Text>
+                    </Flex>
+                  )}
                   {(!msg.isUser && msg.status === 'sending' && (!msg.text || msg.text.length === 0)) ? (
                     <Flex align="center" gap="2">
                       <Spinner size="1" />
                       <Text size="2" color="gray">Thinking…</Text>
                     </Flex>
                   ) : (
-                    <Text size="2">{msg.text}</Text>
+                    <MessageContent text={msg.text} isUser={msg.isUser} />
                   )}
                   {(!msg.isUser && msg.status === 'sending' && msg.text && msg.text.length > 0) && (
                     <Text size="2" color="gray" style={{ opacity: 0.6, marginLeft: 4 }}>▌</Text>
+                  )}
+
+                  {!msg.isUser && msg.status === 'failed' && !!msg.errorDetails && (
+                    <details style={{ marginTop: 8 }}>
+                      <summary style={{ cursor: 'pointer' }}>
+                        <Text size="1" color="gray">Error details</Text>
+                      </summary>
+                      <Box style={{ 
+                        marginTop: 8, 
+                        backgroundColor: 'var(--gray-2)', 
+                        border: '1px solid var(--gray-6)',
+                        borderRadius: 8, 
+                        padding: 8 
+                      }}>
+                        <JsonViewer 
+                          value={msg.errorDetails as object}
+                          theme="dark"
+                          defaultInspectDepth={1}
+                          indentWidth={2}
+                          enableClipboard={false}
+                          displayDataTypes={false}
+                          style={{ fontSize: 12, lineHeight: 1.35, fontFamily: 'Fira Code, SF Mono, Monaco, Cascadia Code, Roboto Mono, monospace' }}
+                        />
+                      </Box>
+                    </details>
                   )}
 
                   {!msg.isUser && Array.isArray(msg.raw) && msg.raw.length > 0 && (
@@ -158,21 +205,18 @@ const ChatArea = () => {
           zIndex: 'var(--z-fab)'
         }}
       >
-        <button
+        <Button
+          size="1"
+          variant="soft"
           aria-label="Scroll to latest"
           onClick={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 8,
-            padding: '8px 10px', borderRadius: 999,
-            backgroundColor: 'color-mix(in oklab, var(--gray-3) 80%, transparent)',
-            color: 'var(--gray-12)',
-            border: '1px solid var(--gray-6)', cursor: 'pointer',
-            boxShadow: '0 6px 18px rgba(0,0,0,0.35)'
-          }}
+          style={{ borderRadius: 999, boxShadow: '0 6px 18px rgba(0,0,0,0.35)' }}
         >
-          <ArrowDown size={14} />
-          <span style={{ fontSize: 12 }}>Jump to latest</span>
-        </button>
+          <Flex align="center" gap="2">
+            <ArrowDown size={14} />
+            <span style={{ fontSize: 12 }}>Jump to latest</span>
+          </Flex>
+        </Button>
       </Box>
     </Box>
   );

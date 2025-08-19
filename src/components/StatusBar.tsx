@@ -66,7 +66,7 @@ const StatusBar = () => {
         justify="between"
         style={{
           height: "var(--size-statusbar)",
-          padding: "0 12px",
+          padding: "0 var(--space-page-x)",
           borderTop: "1px solid var(--gray-6)",
           backgroundColor: "var(--gray-2)",
         }}

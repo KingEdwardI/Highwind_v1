@@ -11,6 +11,7 @@ export interface Message {
   tokens?: number;
   responseTime?: number;
   raw?: unknown[]; // raw streamed chunks for debug/JSON view
+  errorDetails?: unknown; // transient diagnostic info
 }
 
 export interface Conversation {
@@ -80,9 +81,11 @@ export const chatSlice = createSlice({
     },
     appendToMessageText: (state, action: PayloadAction<{ id: string; delta: string }>) => {
       const { id, delta } = action.payload;
-      state.messages = state.messages.map((msg) =>
-        msg.id === id ? { ...msg, text: (msg.text || '') + delta } : msg
-      );
+      state.messages = state.messages.map((msg) => {
+        if (msg.id !== id) return msg;
+        if (msg.status !== 'sending') return msg; // lock message once not sending
+        return { ...msg, text: (msg.text || '') + delta };
+      });
       
       // Sync to current conversation
       if (state.currentConversationId) {
@@ -98,9 +101,11 @@ export const chatSlice = createSlice({
     },
     pushRawChunk: (state, action: PayloadAction<{ id: string; chunk: unknown }>) => {
       const { id, chunk } = action.payload;
-      state.messages = state.messages.map((msg) =>
-        msg.id === id ? { ...msg, raw: [...(msg.raw || []), chunk] } : msg
-      );
+      state.messages = state.messages.map((msg) => {
+        if (msg.id !== id) return msg;
+        if (msg.status !== 'sending') return msg; // lock message once not sending
+        return { ...msg, raw: [...(msg.raw || []), chunk] };
+      });
       
       // Sync to current conversation
       if (state.currentConversationId) {
@@ -150,6 +155,29 @@ export const chatSlice = createSlice({
             ...conversation,
             messages: state.messages,
             totalTokens: state.totalTokens,
+          };
+        }
+      }
+    },
+    setMessageError: (state, action: PayloadAction<{ id: string; message: string; details?: unknown }>) => {
+      const { id, message, details } = action.payload;
+      state.messages = state.messages.map((msg) =>
+        msg.id === id
+          ? {
+              ...msg,
+              text: `Error: ${message}`,
+              status: 'failed',
+              model: 'Error',
+              errorDetails: details,
+            }
+          : msg
+      );
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
           };
         }
       }
@@ -375,7 +403,8 @@ export const {
   createConversation,
   switchConversation,
   loadConversations,
-  deleteConversation
+  deleteConversation,
+  setMessageError
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

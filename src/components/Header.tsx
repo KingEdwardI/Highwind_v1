@@ -1,10 +1,11 @@
-import { Flex, DropdownMenu, Button, Text, Box } from "@radix-ui/themes";
+import { Flex, DropdownMenu, Button, Text, Box, Callout } from "@radix-ui/themes";
 import { ChevronDown, Cpu, Trash2, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { requestOllamaModels, groupOllamaModels } from "../store/modelsSlice";
 import axios from "axios";
 import { setSelectedModel, clearMessages, createConversation } from "../store/chatSlice";
+import { OLLAMA_PORT, OLLAMA_BASE_URL } from "../lib/config";
 
 type HeaderProps = {
   onSelectionChange?: (value: string) => void;
@@ -21,18 +22,19 @@ const Header = ({
 
   const dispatch = useAppDispatch();
   const { ollamaModels, isLoading } = useAppSelector((s) => s.models);
+  const ollamaError = useAppSelector((s) => s.models.error);
   const { selectedModel, messages } = useAppSelector((s) => s.chat);
 
   // Find the last message with a model field in the current conversation
   const getLastActiveMessageModel = useMemo(() => {
-    // Look for the most recent message that has a model field
+    // Look for the most recent message that has a valid, non-error model
     for (let i = messages.length - 1; i >= 0; i--) {
       const message = messages[i];
-      if (message.model) {
+      if (message.model && message.model !== 'Error') {
         return message.model;
       }
     }
-    // Fallback to the conversation's selected model if no message has a model
+    // Fallback to the conversation's selected model if no valid model found
     return selectedModel;
   }, [messages, selectedModel]);
 
@@ -94,7 +96,7 @@ const Header = ({
 
   const pullModel = async (model: string) => {
     try {
-      await axios.post('http://localhost:11434/api/pull', { name: model });
+      await axios.post(`${OLLAMA_BASE_URL}/api/pull`, { name: model });
       dispatch(requestOllamaModels());
     } catch (e) {
       console.error('Failed to initiate pull', e);
@@ -182,8 +184,8 @@ const Header = ({
       align="center"
       justify="between"
       style={{ 
-        padding: "12px",
-        height: "80px",
+        padding: "0 var(--space-page-x)",
+        height: "var(--size-header)",
         borderBottom: "1px solid var(--gray-6)",
         backgroundColor: "var(--gray-2)"
       }}
@@ -258,6 +260,21 @@ const Header = ({
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
+      {ollamaError && (
+        <Box style={{ marginLeft: 8 }}>
+          <Callout.Root size="1" color="red" style={{ padding: '4px 8px' }}>
+            <Callout.Icon>
+              <Cpu size={12} />
+            </Callout.Icon>
+            <Callout.Text>
+              <Flex align="center" gap="2">
+                <Text size="1">Ollama unavailable on :{OLLAMA_PORT}</Text>
+                <Button size="1" variant="soft" onClick={() => dispatch(requestOllamaModels())}>Retry</Button>
+              </Flex>
+            </Callout.Text>
+          </Callout.Root>
+        </Box>
+      )}
       </Flex>
       <HoldToClear />
     </Flex>
