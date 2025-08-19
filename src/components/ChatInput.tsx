@@ -3,6 +3,7 @@ import { Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { addMessage, setIsTyping, cancelResponse } from "../store/chatSlice";
+import { invokeTool } from "../store/toolSlice";
 import { useDebounce } from "../hooks/useDebounce";
 
 const ChatInput = () => {
@@ -13,6 +14,28 @@ const ChatInput = () => {
   const canSend = !!message.trim() && !isLoading && !activeAbortId && ollamaModels.includes(selectedModel);
   const handleSendMessage = () => {
     if (message.trim() && !isLoading && !activeAbortId) {
+      // Slash-command for tools: /tool-name {json}
+      if (message.trim().startsWith('/')) {
+        const firstSpace = message.indexOf(' ');
+        const rawName = firstSpace === -1 ? message.slice(1) : message.slice(1, firstSpace);
+        const argsText = firstSpace === -1 ? '' : message.slice(firstSpace + 1).trim();
+        let args: unknown = {};
+        if (argsText) {
+          // If looks like JSON, parse; else treat as whitespace/comma-separated tokens
+          const looksJson = argsText.startsWith('{') || argsText.startsWith('[') || argsText.includes(':');
+          if (looksJson) {
+            try { args = JSON.parse(argsText); } catch { args = { input: argsText }; }
+          } else {
+            // Support "/add 2 3" or "/add 2,3"
+            const tokens = argsText.split(/[\s,]+/).filter(Boolean);
+            args = tokens;
+          }
+        }
+        const id = Date.now().toString();
+        dispatch(invokeTool({ id, name: rawName, args, timestamp: new Date().toISOString() }));
+        setMessage("");
+        return;
+      }
       dispatch(addMessage({
         id: Date.now().toString(),
         text: message.trim(),

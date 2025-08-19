@@ -7,6 +7,7 @@ export interface Message {
   isUser: boolean;
   timestamp: string; // Store as ISO string
   status?: 'sending' | 'sent' | 'failed';
+  kind?: 'chat' | 'tool' | 'system';
   model?: string;
   tokens?: number;
   responseTime?: number;
@@ -108,6 +109,26 @@ export const chatSlice = createSlice({
       });
       
       // Sync to current conversation
+      if (state.currentConversationId) {
+        const conversation = state.conversations[state.currentConversationId];
+        if (conversation) {
+          state.conversations[state.currentConversationId] = {
+            ...conversation,
+            messages: state.messages,
+          };
+        }
+      }
+    },
+    setMessageErrorDetails: (state, action: PayloadAction<{ id: string; details: unknown }>) => {
+      const { id, details } = action.payload;
+      state.messages = state.messages.map((msg) =>
+        msg.id === id
+          ? {
+              ...msg,
+              errorDetails: details,
+            }
+          : msg
+      );
       if (state.currentConversationId) {
         const conversation = state.conversations[state.currentConversationId];
         if (conversation) {
@@ -404,7 +425,8 @@ export const {
   switchConversation,
   loadConversations,
   deleteConversation,
-  setMessageError
+  setMessageError,
+  setMessageErrorDetails
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

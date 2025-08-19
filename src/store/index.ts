@@ -5,12 +5,16 @@ import { settingsSlice } from './settingsSlice.ts';
 import { chatListenerMiddleware, loadPersistedConversations } from './chatListeners';
 import { modelsListenerMiddleware } from './modelsListeners.ts';
 import { loggingMiddleware, errorLoggingMiddleware } from './loggingMiddleware';
+import { toolSlice } from './toolSlice.ts';
+import { toolListenerMiddleware } from './toolListeners.ts';
+import { registerBuiltinTools } from '../tools/registerBuiltins';
 
 export const store = configureStore({
   reducer: {
     chat: chatSlice.reducer,
     models: modelsSlice.reducer,
     settings: settingsSlice.reducer,
+    tools: toolSlice.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
@@ -20,6 +24,7 @@ export const store = configureStore({
     })
     .prepend(chatListenerMiddleware.middleware)
     .prepend(modelsListenerMiddleware.middleware)
+    .prepend(toolListenerMiddleware.middleware)
     .concat(loggingMiddleware)
     .concat(errorLoggingMiddleware),
   devTools: {
@@ -28,6 +33,9 @@ export const store = configureStore({
     traceLimit: 25,
   },
 });
+
+// Register builtin tools once at startup
+registerBuiltinTools();
 
 // Load persisted conversations on store initialization
 const persistedConversations = loadPersistedConversations();

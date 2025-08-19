@@ -96,7 +96,7 @@ const ChatArea = () => {
                       opacity: 0.7 
                     }}
                   >
-                    {!msg.isUser && msg.model && (
+                    {!msg.isUser && msg.model && !(msg.kind === 'tool' || (msg.model?.startsWith('tool:') ?? false)) && (
                       <Text size="1" color="gray">
                         {formatModelName(msg.model)}
                       </Text>
@@ -116,9 +116,9 @@ const ChatArea = () => {
                     ? "var(--accent-9)"
                     : msg.status === 'failed'
                       ? "color-mix(in oklab, var(--red-4) 70%, transparent)"
-                      : "var(--gray-4)",
+                      : ((msg.kind === 'tool' || (msg.model?.startsWith('tool:') ?? false)) ? "var(--blue-4)" : "var(--gray-4)"),
                   color: msg.isUser ? "var(--accent-contrast)" : "var(--gray-12)",
-                  border: msg.status === 'failed' ? '1px solid var(--red-7)' : undefined
+                  border: msg.status === 'failed' ? '1px solid var(--red-7)' : ((msg.kind === 'tool' || (msg.model?.startsWith('tool:') ?? false)) ? '1px solid var(--blue-7)' : undefined)
                 }}>
                   {(!msg.isUser && msg.status === 'failed') && (
                     <Flex align="center" gap="2" style={{ marginBottom: 6, color: 'var(--red-11)' }}>
@@ -129,7 +129,7 @@ const ChatArea = () => {
                   {(!msg.isUser && msg.status === 'sending' && (!msg.text || msg.text.length === 0)) ? (
                     <Flex align="center" gap="2">
                       <Spinner size="1" />
-                      <Text size="2" color="gray">Thinking…</Text>
+                      <Text size="2" color="gray">{(msg.kind === 'tool' || (msg.model?.startsWith('tool:') ?? false)) ? 'Running tool…' : 'Thinking…'}</Text>
                     </Flex>
                   ) : (
                     <MessageContent text={msg.text} isUser={msg.isUser} />
