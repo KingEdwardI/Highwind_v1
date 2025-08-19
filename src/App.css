@@ -327,24 +327,18 @@ button {
 /* Tool Call Bubble styling */
 .tool-call-bubble .rt-Card {
   background: var(--gray-2);
-  border: 1px solid var(--gray-5);
+  border: 1px solid var(--gray-4);
   box-shadow: none;
-  padding: 0;
   overflow: hidden;
   max-width: 100%;
 }
 
-.tool-call-header {
-  border-bottom: 1px solid var(--gray-5);
-  background: var(--gray-3);
+.tool-call-bubble .rt-Badge {
+  padding: 2px 6px;
+  font-size: 10px;
 }
 
-.tool-call-args,
-.tool-call-result {
-  border-bottom: 1px solid var(--gray-5);
-}
-
-.tool-call-args:last-child,
-.tool-call-result:last-child {
-  border-bottom: none;
+.tool-call-bubble .rt-Code {
+  font-size: 11px;
+  line-height: 1.3;
 }

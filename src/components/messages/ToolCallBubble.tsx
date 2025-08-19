@@ -14,7 +14,6 @@ interface ToolCallBubbleProps {
 }
 
 const getCategoryIcon = (category?: string) => {
-  // Could expand with more icons based on category
   switch (category?.toLowerCase()) {
     case 'system':
       return Clock;
@@ -60,8 +59,7 @@ export const ToolCallBubble = ({
   error,
   category
 }: ToolCallBubbleProps) => {
-  const [argsOpen, setArgsOpen] = useState(false);
-  const [resultOpen, setResultOpen] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   
   const Icon = getCategoryIcon(category);
   const StatusIcon = getStatusIcon(status);
@@ -73,94 +71,106 @@ export const ToolCallBubble = ({
     (typeof args !== 'object')
   );
 
+  // Format compact result preview
+  const getResultPreview = () => {
+    if (status === 'running' && !result && !error) return 'Executing...';
+    if (error) return error.message;
+    if (!result) return '';
+    
+    const str = typeof result === 'object' ? JSON.stringify(result) : String(result);
+    return str.length > 60 ? str.substring(0, 60) + '...' : str;
+  };
+
   return (
     <Box className="tool-call-bubble">
-      <Card>
-        {/* Header */}
-        <Box className="tool-call-header" style={{ padding: '12px 16px' }}>
-          <Flex align="center" gap="3" justify="between">
-            <Flex align="center" gap="2">
-              <Icon size={16} style={{ color: 'var(--gray-11)' }} />
-              <Text size="2" weight="medium" style={{ fontFamily: 'monospace' }}>
-                {toolName}
-              </Text>
-            </Flex>
-            
-            <Flex align="center" gap="2">
-              {duration !== undefined && (
-                <Badge size="1" variant="soft" color="gray">
-                  <Clock size={10} />
-                  <Text size="1" style={{ marginLeft: '4px' }}>{duration}ms</Text>
-                </Badge>
-              )}
-              <Badge size="1" variant="soft" color={statusColor}>
-                <StatusIcon size={12} className={status === 'running' ? 'animate-spin' : ''} />
-                <Text size="1" style={{ marginLeft: '4px' }}>{status}</Text>
-              </Badge>
-            </Flex>
-          </Flex>
-        </Box>
+      <Card style={{ padding: '8px 12px' }}>
+        {/* Compact single-line header */}
+        <Flex 
+          align="center" 
+          gap="2" 
+          onClick={() => setExpanded(!expanded)}
+          style={{ cursor: 'pointer' }}
+        >
+          <Box style={{ display: 'inline-flex', alignItems: 'center' }}>
+            {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          </Box>
+          
+          <Icon size={14} style={{ color: 'var(--gray-10)' }} />
+          
+          <Text size="1" weight="medium" style={{ fontFamily: 'monospace' }}>
+            {toolName}
+          </Text>
 
-        {/* Arguments Section */}
-        {hasArgs && (
-          <Box className="tool-call-args">
-            <Flex
-              align="center"
-              gap="1"
-              style={{ padding: '8px 16px', cursor: 'pointer' }}
-              onClick={() => setArgsOpen(!argsOpen)}
-            >
-              <Box style={{ display: 'inline-flex', alignItems: 'center' }}>
-                {argsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              </Box>
-              <Text size="1" color="gray">Arguments</Text>
-            </Flex>
-            
-            <Collapsible.Root open={argsOpen}>
-              <Collapsible.Content>
-                <Box style={{ padding: '0 16px 12px 36px' }}>
+          {/* Compact args preview */}
+          {hasArgs && !expanded && (
+            <Text size="1" color="gray" style={{ fontFamily: 'monospace' }}>
+              ({typeof args === 'object' ? Object.keys(args).join(', ') : String(args).substring(0, 20)})
+            </Text>
+          )}
+
+          <Box style={{ flex: 1 }} />
+
+          {/* Result preview when collapsed */}
+          {!expanded && (
+            <Text size="1" color={error ? "red" : "gray"} style={{ 
+              fontFamily: 'monospace',
+              maxWidth: '200px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}>
+              {getResultPreview()}
+            </Text>
+          )}
+
+          <Flex align="center" gap="1">
+            {duration !== undefined && (
+              <Badge size="1" variant="soft" color="gray">
+                <Text size="1">{duration}ms</Text>
+              </Badge>
+            )}
+            <Badge size="1" variant="soft" color={statusColor}>
+              <StatusIcon size={10} className={status === 'running' ? 'animate-spin' : ''} />
+            </Badge>
+          </Flex>
+        </Flex>
+
+        {/* Expanded details */}
+        <Collapsible.Root open={expanded}>
+          <Collapsible.Content>
+            <Box style={{ marginTop: '8px', paddingLeft: '20px' }}>
+              {/* Arguments */}
+              {hasArgs && (
+                <Box style={{ marginBottom: '8px' }}>
+                  <Text size="1" color="gray" weight="medium">Arguments</Text>
                   <Code
                     size="1"
                     style={{
                       display: 'block',
-                      padding: '8px',
+                      marginTop: '4px',
+                      padding: '6px',
                       borderRadius: '4px',
-                      background: 'var(--gray-1)',
+                      background: 'var(--gray-2)',
                       whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word'
+                      wordBreak: 'break-word',
+                      fontSize: '11px',
+                      lineHeight: 1.4
                     }}
                   >
                     {typeof args === 'object' ? JSON.stringify(args, null, 2) : String(args)}
                   </Code>
                 </Box>
-              </Collapsible.Content>
-            </Collapsible.Root>
-          </Box>
-        )}
+              )}
 
-        {/* Result Section */}
-        {(result !== undefined || error) && (
-          <Box className="tool-call-result">
-            <Flex
-              align="center"
-              gap="1"
-              style={{ padding: '8px 16px', cursor: 'pointer' }}
-              onClick={() => setResultOpen(!resultOpen)}
-            >
-              <Box style={{ display: 'inline-flex', alignItems: 'center' }}>
-                {resultOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              </Box>
-              <Text size="1" color="gray">
-                {error ? 'Error' : 'Result'}
-              </Text>
-            </Flex>
-            
-            <Collapsible.Root open={resultOpen}>
-              <Collapsible.Content>
-                <Box style={{ padding: '0 16px 12px 36px' }}>
+              {/* Result */}
+              {(result !== undefined || error) && (
+                <Box>
+                  <Text size="1" color="gray" weight="medium">
+                    {error ? 'Error' : 'Result'}
+                  </Text>
                   {error ? (
                     <Box>
-                      <Text size="2" color="red" style={{ display: 'block', marginBottom: 4 }}>
+                      <Text size="1" color="red" style={{ display: 'block', marginTop: '4px' }}>
                         {error.message}
                       </Text>
                       {error.details && (
@@ -168,12 +178,14 @@ export const ToolCallBubble = ({
                           size="1"
                           style={{
                             display: 'block',
-                            padding: '8px',
+                            marginTop: '4px',
+                            padding: '6px',
                             borderRadius: '4px',
-                            background: 'var(--gray-1)',
+                            background: 'var(--gray-2)',
                             whiteSpace: 'pre-wrap',
                             wordBreak: 'break-word',
-                            marginTop: '8px'
+                            fontSize: '11px',
+                            lineHeight: 1.4
                           }}
                         >
                           {typeof error.details === 'object' ? JSON.stringify(error.details, null, 2) : String(error.details)}
@@ -185,31 +197,32 @@ export const ToolCallBubble = ({
                       size="1"
                       style={{
                         display: 'block',
-                        padding: '8px',
+                        marginTop: '4px',
+                        padding: '6px',
                         borderRadius: '4px',
-                        background: 'var(--gray-1)',
+                        background: 'var(--gray-2)',
                         whiteSpace: 'pre-wrap',
-                        wordBreak: 'break-word'
+                        wordBreak: 'break-word',
+                        fontSize: '11px',
+                        lineHeight: 1.4
                       }}
                     >
                       {typeof result === 'object' ? JSON.stringify(result, null, 2) : String(result)}
                     </Code>
                   )}
                 </Box>
-              </Collapsible.Content>
-            </Collapsible.Root>
-          </Box>
-        )}
+              )}
 
-        {/* Empty state for running with no result yet */}
-        {status === 'running' && !result && !error && (
-          <Box style={{ padding: '16px', textAlign: 'center' }}>
-            <Flex align="center" justify="center" gap="2">
-              <Loader size={14} className="animate-spin" style={{ color: 'var(--gray-9)' }} />
-              <Text size="1" color="gray">Executing...</Text>
-            </Flex>
-          </Box>
-        )}
+              {/* Running state */}
+              {status === 'running' && !result && !error && (
+                <Flex align="center" gap="1">
+                  <Loader size={12} className="animate-spin" style={{ color: 'var(--gray-9)' }} />
+                  <Text size="1" color="gray">Executing...</Text>
+                </Flex>
+              )}
+            </Box>
+          </Collapsible.Content>
+        </Collapsible.Root>
       </Card>
     </Box>
   );
