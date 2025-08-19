@@ -16,7 +16,7 @@ export type ParseInput = {
  * 
  * Supported formats:
  * 1. OpenAI tool_calls array in response object
- * 2. Pipe-delimited: >||name|args||<
+ * 2. Call syntax: @@CALL|name|arg1|arg2|...
  * 3. XML: <call tool="name">args</call>
  * 4. Self-closing XML: <call tool="name" />
  * 5. Alternative XML: <tool name="name">args</tool>
@@ -64,25 +64,63 @@ export const detectToolCalls = (input: string | ParseInput): DetectedToolCall[] 
 };
 
 /**
- * Parse pipe-delimited tool calls: >||name|args||<
- * This is our preferred custom format - distinctive and unambiguous
+ * Parse @@CALL format: @@CALL|name|arg1|arg2|...
+ * Robust against common variations and mistakes
  */
 const parsePipeDelimitedCalls = (text: string): DetectedToolCall[] => {
   const calls: DetectedToolCall[] = [];
   
-  // Match >||name|args||< where args can be JSON or simple text
-  const pipeRegex = />\|\|([a-zA-Z_][a-zA-Z0-9_]*)\|([^|]*)\|\|</g;
+  // Match various forms assistants might produce:
+  // @@CALL|name|args
+  // @@CALL|name|{json}
+  // @@CALL|name|arg1|arg2|arg3
+  // @@CALL|name|
+  // @@CALL|name
+  // Also tolerant of spaces: @@ CALL | name | args
+  const callRegex = /@@\s*CALL\s*\|\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\|([^\n@]*?))?(?=\s*(?:@@|$|\n))/gi;
   let match;
   
-  while ((match = pipeRegex.exec(text)) !== null) {
+  while ((match = callRegex.exec(text)) !== null) {
     const name = match[1].trim();
-    const argsStr = match[2].trim();
+    const restOfCall = match[2] || '';
+    
+    // First check if the entire rest looks like JSON (handles pipes in JSON values)
+    const trimmedRest = restOfCall.trim();
+    let args: unknown;
+    
+    if (!trimmedRest) {
+      // No args: @@CALL|name or @@CALL|name|
+      args = {};
+    } else if (trimmedRest.startsWith('{') || trimmedRest.startsWith('[')) {
+      // Looks like JSON - try to parse the whole thing first
+      try {
+        args = JSON.parse(trimmedRest);
+      } catch {
+        // Not valid JSON, fall back to pipe splitting
+        const parts = restOfCall.split('|').map(p => p.trim()).filter(p => p.length > 0);
+        if (parts.length === 1) {
+          args = parseArgs(parts[0]);
+        } else {
+          args = parts.map(part => parseArgs(part));
+        }
+      }
+    } else {
+      // Not JSON, split by pipes
+      const parts = restOfCall.split('|').map(p => p.trim()).filter(p => p.length > 0);
+      if (parts.length === 0) {
+        args = {};
+      } else if (parts.length === 1) {
+        args = parseArgs(parts[0]);
+      } else {
+        args = parts.map(part => parseArgs(part));
+      }
+    }
     
     calls.push({
       name,
-      args: parseArgs(argsStr),
+      args,
       raw: match[0],
-      format: 'pipe-delimited'
+      format: 'call-syntax'
     });
   }
   
@@ -295,10 +333,14 @@ const parseBracketNotation = (text: string): DetectedToolCall[] => {
 const parseAtMentionStyle = (text: string): DetectedToolCall[] => {
   const calls: DetectedToolCall[] = [];
   
-  const atRegex = /@([a-zA-Z_][a-zA-Z0-9_]*)\s+([^\n]*)/g;
+  // Match @tool_name args, but NOT @@CALL
+  const atRegex = /(?<!@)@([a-zA-Z_][a-zA-Z0-9_]*)\s+([^\n]*)/g;
   let match;
   
   while ((match = atRegex.exec(text)) !== null) {
+    // Skip if this is part of @@CALL
+    if (match[1].toUpperCase() === 'CALL') continue;
+    
     calls.push({
       name: match[1],
       args: parseArgs(match[2].trim()),
