@@ -1,5 +1,4 @@
-import { Box, Text } from "@radix-ui/themes";
-import { JsonViewer } from "@textea/json-viewer";
+import { Box, Text, Code } from "@radix-ui/themes";
 
 type RawJsonPanelProps = {
   value: unknown[] | undefined;
@@ -24,15 +23,17 @@ export const RawJsonPanel = ({ value }: RawJsonPanelProps) => {
         borderRadius: 8, 
         padding: 8 
       }}>
-        <JsonViewer 
-          value={display as unknown}
-          theme="dark"
-          defaultInspectDepth={1}
-          indentWidth={2}
-          enableClipboard={false}
-          displayDataTypes={false}
-          style={{ fontSize: 12, lineHeight: 1.35, fontFamily: 'Fira Code, SF Mono, Monaco, Cascadia Code, Roboto Mono, monospace' }}
-        />
+        <Code
+          size="1"
+          style={{
+            display: 'block',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            lineHeight: 1.35
+          }}
+        >
+          {typeof display === 'object' ? JSON.stringify(display, null, 2) : String(display)}
+        </Code>
       </Box>
     </details>
   );

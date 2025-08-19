@@ -1,5 +1,4 @@
-import { Box, Text } from "@radix-ui/themes";
-import { JsonViewer } from "@textea/json-viewer";
+import { Box, Text, Code } from "@radix-ui/themes";
 
 type ErrorDetailsPanelProps = {
   details: unknown;
@@ -19,15 +18,17 @@ export const ErrorDetailsPanel = ({ details }: ErrorDetailsPanelProps) => {
         borderRadius: 8, 
         padding: 8 
       }}>
-        <JsonViewer 
-          value={details as object}
-          theme="dark"
-          defaultInspectDepth={1}
-          indentWidth={2}
-          enableClipboard={false}
-          displayDataTypes={false}
-          style={{ fontSize: 12, lineHeight: 1.35, fontFamily: 'Fira Code, SF Mono, Monaco, Cascadia Code, Roboto Mono, monospace' }}
-        />
+        <Code
+          size="1"
+          style={{
+            display: 'block',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            lineHeight: 1.35
+          }}
+        >
+          {typeof details === 'object' ? JSON.stringify(details, null, 2) : String(details)}
+        </Code>
       </Box>
     </details>
   );

@@ -9,6 +9,8 @@ import { RawJsonPanel } from "./RawJsonPanel";
 import { StreamingCaret } from "./StreamingCaret";
 import { Message } from "../../store/chatSlice";
 import { MessageMeta } from "./MessageMeta";
+import { ToolCallBubble } from "./ToolCallBubble";
+import { getTool } from "../../tools/registry";
 
 const EmptyState = () => (
   <Flex direction="column" align="center" justify="center" style={{ height: "100%", opacity: 0.6 }}>
@@ -92,32 +94,36 @@ const MessagesView = () => {
                   kind={msg.kind}
                 />
 
-                <MessageBubble variant={getVariantFromMessage(msg)} status={msg.status}>
-                  {(!msg.isUser && msg.status === 'failed') && (
-                    <Flex align="center" gap="2" style={{ marginBottom: 6, color: 'var(--red-11)' }}>
-                      <Text size="1" style={{ color: 'var(--red-11)' }}>Delivery failed</Text>
-                    </Flex>
-                  )}
-                  {(!msg.isUser && msg.status === 'sending' && (!msg.text || msg.text.length === 0)) ? (
-                    <Flex align="center" gap="2">
-                      <Spinner size="1" />
-                      <Text size="2" color="gray">{(msg.kind === 'tool' || (msg.model?.startsWith('tool:') ?? false)) ? 'Running tool…' : 'Thinking…'}</Text>
-                    </Flex>
-                  ) : (
-                    <MessageContent text={msg.text} isUser={msg.isUser} />
-                  )}
-                  {(!msg.isUser && msg.status === 'sending' && msg.text && msg.text.length > 0) && (
-                    <StreamingCaret />
-                  )}
+                {msg.kind === 'tool' ? (
+                  <ToolCallBubbleWrapper message={msg} />
+                ) : (
+                  <MessageBubble variant={getVariantFromMessage(msg)} status={msg.status}>
+                    {(!msg.isUser && msg.status === 'failed') && (
+                      <Flex align="center" gap="2" style={{ marginBottom: 6, color: 'var(--red-11)' }}>
+                        <Text size="1" style={{ color: 'var(--red-11)' }}>Delivery failed</Text>
+                      </Flex>
+                    )}
+                    {(!msg.isUser && msg.status === 'sending' && (!msg.text || msg.text.length === 0)) ? (
+                      <Flex align="center" gap="2">
+                        <Spinner size="1" />
+                        <Text size="2" color="gray">Thinking…</Text>
+                      </Flex>
+                    ) : (
+                      <MessageContent text={msg.text} isUser={msg.isUser} />
+                    )}
+                    {(!msg.isUser && msg.status === 'sending' && msg.text && msg.text.length > 0) && (
+                      <StreamingCaret />
+                    )}
 
-                  {!msg.isUser && msg.status === 'failed' && !!msg.errorDetails && (
-                    <ErrorDetailsPanel details={msg.errorDetails} />
-                  )}
+                    {!msg.isUser && msg.status === 'failed' && !!msg.errorDetails && (
+                      <ErrorDetailsPanel details={msg.errorDetails} />
+                    )}
 
-                  {!msg.isUser && Array.isArray(msg.raw) && msg.raw.length > 0 && (
-                    <RawJsonPanel value={msg.raw} />
-                  )}
-                </MessageBubble>
+                    {!msg.isUser && Array.isArray(msg.raw) && msg.raw.length > 0 && (
+                      <RawJsonPanel value={msg.raw} />
+                    )}
+                  </MessageBubble>
+                )}
               </Flex>
             ))}
             <div ref={bottomRef} />
@@ -153,6 +159,71 @@ const MessagesView = () => {
         </button>
       </Box>
     </Box>
+  );
+};
+
+// Helper component to parse tool message and render ToolCallBubble
+const ToolCallBubbleWrapper = ({ message }: { message: Message }) => {
+  // Parse tool message format: "Tool name → {result}" or "Tool name error → message"
+  const parseToolMessage = (text: string) => {
+    const successMatch = text.match(/^Tool ([\w_]+) → (.+)$/);
+    const errorMatch = text.match(/^Tool ([\w_]+) error → (.+)$/);
+    const failedMatch = text.match(/^Tool ([\w_]+) failed: (.+)$/);
+    
+    if (successMatch) {
+      const [, name, resultStr] = successMatch;
+      try {
+        const result = JSON.parse(resultStr);
+        return { name, result, error: null };
+      } catch {
+        return { name, result: resultStr, error: null };
+      }
+    } else if (errorMatch || failedMatch) {
+      const match = errorMatch || failedMatch;
+      const [, name, errorMsg] = match!;
+      return { name, result: null, error: { message: errorMsg, details: message.errorDetails } };
+    }
+    
+    // Fallback for unknown format
+    return { name: 'unknown', result: text, error: null };
+  };
+
+  const { name, result, error } = parseToolMessage(message.text);
+  const tool = getTool(name);
+  
+  // Extract duration from raw data if available
+  let duration: number | undefined;
+  let args: unknown = {};
+  
+  if (message.raw && Array.isArray(message.raw)) {
+    const aggregate = message.raw.find((r: any) => r?.aggregate);
+    if (aggregate && typeof aggregate === 'object' && 'summary' in aggregate) {
+      const summary = (aggregate as any).summary;
+      if (summary && typeof summary.totalDurationMs === 'number') {
+        duration = Math.round(summary.totalDurationMs);
+      }
+    }
+    
+    // Try to find args from tool invocation data
+    const toolData = message.raw.find((r: any) => r?.name === name);
+    if (toolData && typeof toolData === 'object' && 'args' in toolData) {
+      args = (toolData as any).args;
+    }
+  }
+
+  const status = message.status === 'sending' ? 'running' : 
+                 (error ? 'failed' : 'success');
+
+  return (
+    <ToolCallBubble
+      toolName={name}
+      args={args}
+      result={error ? undefined : result}
+      status={status}
+      duration={duration}
+      error={error || undefined}
+      category={tool?.category}
+    />
   );
 };
 

@@ -309,3 +309,42 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Spinner animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* Tool Call Bubble styling */
+.tool-call-bubble .rt-Card {
+  background: var(--gray-2);
+  border: 1px solid var(--gray-5);
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.tool-call-header {
+  border-bottom: 1px solid var(--gray-5);
+  background: var(--gray-3);
+}
+
+.tool-call-args,
+.tool-call-result {
+  border-bottom: 1px solid var(--gray-5);
+}
+
+.tool-call-args:last-child,
+.tool-call-result:last-child {
+  border-bottom: none;
+}
