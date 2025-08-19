@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Text } from '@radix-ui/themes';
 import { listToolDefs } from '../tools/registry';
+import type { RegisteredTool } from '../tools/types';
 
 type Cmd = {
   name: string;
@@ -11,7 +12,7 @@ type Cmd = {
   requiresArgs?: boolean;
 };
 
-const toCmd = (t: any): Cmd => ({
+const toCmd = (t: RegisteredTool): Cmd => ({
   name: t.name,
   title: t.title || t.name,
   category: t.category || 'tool',

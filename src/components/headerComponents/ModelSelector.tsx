@@ -1,0 +1,213 @@
+// Model selection dropdown component
+
+import { DropdownMenu, Button, Text, Box, Callout } from "@radix-ui/themes";
+import { ChevronDown, Cpu } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { requestOllamaModels, groupOllamaModels } from "../../store/modelsSlice";
+import { setSelectedModel } from "../../store/chatSlice";
+import axios from "axios";
+import { OLLAMA_BASE_URL } from "../../lib/config";
+
+export type ModelItem = { name: string; provider: "OpenAI" | "Ollama" };
+
+interface ModelSelectorProps {
+  onSelectionChange?: (value: string) => void;
+}
+
+const mono = 'Fira Code, SF Mono, Monaco, Cascadia Code, Roboto Mono, monospace';
+
+export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const dispatch = useAppDispatch();
+  const { ollamaModels, isLoading } = useAppSelector((s) => s.models);
+  const ollamaError = useAppSelector((s) => s.models.error);
+  const { selectedModel, messages } = useAppSelector((s) => s.chat);
+
+  // Find the last message with a model field in the current conversation
+  const getLastActiveMessageModel = useMemo(() => {
+    // Look for the most recent message that has a valid, non-error model
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i];
+      if (message.model && message.model !== 'Error') {
+        return message.model;
+      }
+    }
+    // Fallback to the conversation's selected model if no valid model found
+    return selectedModel;
+  }, [messages, selectedModel]);
+
+  useEffect(() => {
+    // fire once on mount
+    dispatch(requestOllamaModels());
+  }, [dispatch]);
+
+  const openaiStatic: ModelItem[] = [
+    { name: "gpt-4o-mini", provider: "OpenAI" },
+    { name: "gpt-4o", provider: "OpenAI" },
+    { name: "gpt-4-turbo", provider: "OpenAI" },
+  ];
+
+  const ollamaGroups = useMemo(() => {
+    if (!ollamaModels || ollamaModels.length === 0) {
+      return [{ name: "Llama", models: ["llama2"] }];
+    }
+    return groupOllamaModels(ollamaModels);
+  }, [ollamaModels]);
+
+  // Determine the provider for a given model name
+  const getModelProvider = useMemo(() => {
+    const openaiStatic = ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
+    return (modelName: string): "OpenAI" | "Ollama" => {
+      return openaiStatic.includes(modelName) ? "OpenAI" : "Ollama";
+    };
+  }, []);
+
+  // Create the selected model item based on the last active message model
+  const selectedModelItem = useMemo((): ModelItem => {
+    const modelName = getLastActiveMessageModel;
+    return {
+      name: modelName,
+      provider: getModelProvider(modelName)
+    };
+  }, [getLastActiveMessageModel, getModelProvider]);
+
+  const [selected, setSelected] = useState<ModelItem>({ name: "llama2", provider: "Ollama" });
+
+  useEffect(() => {
+    setSelected(selectedModelItem);
+  }, [selectedModelItem]);
+
+  const handlePick = (item: ModelItem) => {
+    setSelected(item);
+    dispatch(setSelectedModel(item.name));
+    setIsOpen(false);
+    onSelectionChange?.(item.name);
+  };
+
+  const openai = openaiStatic;
+  const ollama = ollamaGroups.flatMap(group => 
+    group.models.map(name => ({ name, provider: "Ollama" as const }))
+  );
+
+  const knownOllamaSet = new Set(ollama.map(m => m.name));
+
+  const pullModel = async (model: string) => {
+    try {
+      await axios.post(`${OLLAMA_BASE_URL}/api/pull`, { name: model });
+      dispatch(requestOllamaModels());
+    } catch (error) {
+      console.error('Failed to pull model:', error);
+    }
+  };
+
+  return (
+    <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen}>
+      <DropdownMenu.Trigger>
+        <Button variant="outline" size="2" style={{ fontFamily: mono }}>
+          <Cpu size={18} />
+          <Text size="2">
+            {selected?.name || "Select Model"}
+          </Text>
+          <ChevronDown size={16} />
+        </Button>
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Content align="start" style={{ minWidth: 220 }}>
+        {/* Show error if there are issues */}
+        {ollamaError && (
+          <Box p="2">
+            <Callout.Root color="red" size="1">
+              <Callout.Text>
+                Error: {ollamaError}
+              </Callout.Text>
+            </Callout.Root>
+          </Box>
+        )}
+
+        {/* OpenAI Models */}
+        <DropdownMenu.Label>OpenAI</DropdownMenu.Label>
+        {openai.map((item) => (
+          <DropdownMenu.Item
+            key={item.name}
+            onSelect={() => handlePick(item)}
+            style={{
+              fontFamily: mono,
+              backgroundColor: selected?.name === item.name ? "var(--accent-3)" : undefined,
+            }}
+          >
+            <Text size="2">{item.name}</Text>
+          </DropdownMenu.Item>
+        ))}
+
+        <DropdownMenu.Separator />
+
+        {/* Ollama Models */}
+        <DropdownMenu.Label>Ollama {isLoading && "(Loading...)"}</DropdownMenu.Label>
+        {ollamaGroups.map((group) => {
+          const hasSelectedModel = group.models.includes(selected?.name || '');
+          return (
+            <DropdownMenu.Sub key={group.name}>
+              <DropdownMenu.SubTrigger
+                style={{
+                  backgroundColor: hasSelectedModel ? "var(--accent-3)" : undefined,
+                  fontWeight: hasSelectedModel ? "500" : undefined,
+                }}
+              >
+                <Text size="2">{group.name}</Text>
+              </DropdownMenu.SubTrigger>
+            <DropdownMenu.SubContent>
+              {group.models.map((modelName) => {
+                const item = { name: modelName, provider: "Ollama" as const };
+                const isAvailable = knownOllamaSet.has(modelName);
+                return (
+                  <DropdownMenu.Item
+                    key={modelName}
+                    onSelect={() => {
+                      if (isAvailable) {
+                        handlePick(item);
+                      } else {
+                        pullModel(modelName);
+                      }
+                    }}
+                    style={{
+                      fontFamily: mono,
+                      backgroundColor: selected?.name === modelName ? "var(--accent-3)" : undefined,
+                    }}
+                  >
+                    <Text size="2">{modelName}</Text>
+                    {!isAvailable && <Text size="1" color="gray"> (Pull)</Text>}
+                  </DropdownMenu.Item>
+                );
+              })}
+            </DropdownMenu.SubContent>
+          </DropdownMenu.Sub>
+        );
+        })}
+
+        <DropdownMenu.Separator />
+
+        {/* Direct Model Input */}
+        <DropdownMenu.Sub>
+          <DropdownMenu.SubTrigger>
+            <Text size="2">Other</Text>
+          </DropdownMenu.SubTrigger>
+          <DropdownMenu.SubContent>
+            <DropdownMenu.Item
+              onSelect={() => {
+                const modelName = prompt("Enter model name:");
+                if (modelName) {
+                  const item = ollama.find((m) => m.name === modelName) || openai.find((m) => m.name === modelName);
+                  if (item) handlePick(item);
+                }
+              }}
+            >
+              <Text size="2">Manual Entry</Text>
+            </DropdownMenu.Item>
+          </DropdownMenu.SubContent>
+        </DropdownMenu.Sub>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+  );
+};

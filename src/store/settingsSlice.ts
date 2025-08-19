@@ -9,6 +9,7 @@ export interface AppSettings {
     showTimestamps: boolean;
     theme: 'dark' | 'light' | 'auto';
     sidebarExpanded?: boolean; // persisted UI state
+    sidebarWidth?: number; // persisted sidebar width
   };
   
   // API Credentials
@@ -29,7 +30,6 @@ export interface AppSettings {
 
 export interface SettingsState {
   settings: AppSettings;
-  isModalOpen: boolean;
   lastSaved: string | null;
 }
 
@@ -39,6 +39,7 @@ const defaultSettings: AppSettings = {
     showTimestamps: false,
     theme: 'dark',
     sidebarExpanded: false,
+    sidebarWidth: 240,
   },
   credentials: {
     openaiApiKey: '',
@@ -79,7 +80,6 @@ const persistSettings = (settings: AppSettings): void => {
 
 const initialState: SettingsState = {
   settings: loadPersistedSettings(),
-  isModalOpen: false,
   lastSaved: null,
 };
 
@@ -119,14 +119,6 @@ export const settingsSlice = createSlice({
       state.lastSaved = new Date().toISOString();
       persistSettings(state.settings);
     },
-    
-    openSettingsModal: (state) => {
-      state.isModalOpen = true;
-    },
-    
-    closeSettingsModal: (state) => {
-      state.isModalOpen = false;
-    },
   },
 });
 
@@ -136,8 +128,6 @@ export const {
   updateAppearance,
   updateChatSettings,
   resetSettings,
-  openSettingsModal,
-  closeSettingsModal,
 } = settingsSlice.actions;
 
 export default settingsSlice.reducer;

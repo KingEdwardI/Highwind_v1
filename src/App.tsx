@@ -11,6 +11,7 @@ import { ChatInput } from "./components/ChatInput";
 import PermissionDialog from "./components/PermissionDialog";
 import { store } from "./store";
 import { createThemeCSS } from "./theme";
+// Note: theme-quarantined.ts contains improved Radix alpha mappings if needed
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { markPermissionAsked } from "./store/devSlice";
 import { setPermissionHandler } from "./tools/permissionBridge";
@@ -32,8 +33,8 @@ function AppContent() {
     // Test Redux action to verify DevTools
     console.log('Testing Redux action...');
     // Register permission handler bridge
-    setPermissionHandler((toolName, _description) => new Promise<boolean>((resolve) => {
-      setPermissionRequest({ toolName, resolve });
+    setPermissionHandler((toolName, description) => new Promise<boolean>((resolve) => {
+      setPermissionRequest({ toolName, toolDescription: description, resolve });
     }));
   }, []);
 

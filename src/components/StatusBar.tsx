@@ -1,9 +1,8 @@
 import { Flex, Button, Text } from "@radix-ui/themes";
 import { Settings, Hash, Zap, Clock, Database, MessageCircle } from "lucide-react";
-import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { openSettingsModal } from "../store/settingsSlice";
+import { useAppSelector } from "../store/hooks";
 import { SettingsModal } from "./SettingsModal";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 interface StatusMetricProps {
   icon: React.ReactNode;
@@ -20,11 +19,11 @@ const StatusMetric = ({ icon, value, label }: StatusMetricProps) => (
 );
 
 const StatusBar = () => {
-  const dispatch = useAppDispatch();
   const { totalTokens, messages } = useAppSelector((state) => state.chat);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleSettingsClick = () => {
-    dispatch(openSettingsModal());
+    setSettingsOpen(true);
   };
 
   // Calculate throughput from recent assistant messages
@@ -111,7 +110,10 @@ const StatusBar = () => {
         </Flex>
       </Flex>
       
-      <SettingsModal />
+      <SettingsModal 
+        isOpen={settingsOpen} 
+        onClose={() => setSettingsOpen(false)} 
+      />
     </>
   );
 };

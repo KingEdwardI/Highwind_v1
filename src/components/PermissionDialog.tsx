@@ -7,6 +7,7 @@ import {
   Box,
   Checkbox,
 } from '@radix-ui/themes';
+import * as Label from '@radix-ui/react-label';
 import { Shield, AlertTriangle } from 'lucide-react';
 
 interface PermissionDialogProps {
@@ -70,9 +71,11 @@ const PermissionDialog = ({ isOpen, toolName, toolDescription, onDecision }: Per
               onCheckedChange={(checked) => setRememberChoice(!!checked)}
               id="remember-choice"
             />
-            <Text size="2" htmlFor="remember-choice" style={{ cursor: 'pointer' }}>
-              Remember my choice for this conversation
-            </Text>
+            <Label.Root htmlFor="remember-choice" style={{ cursor: 'pointer' }}>
+              <Text size="2">
+                Remember my choice for this conversation
+              </Text>
+            </Label.Root>
           </Flex>
         </Flex>
         

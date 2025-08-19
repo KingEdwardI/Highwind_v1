@@ -57,7 +57,7 @@ const QuickInsert = ({ onInsert }: { onInsert: (index: number, msg: Message) => 
     <Flex align="center" gap="2">
       <Text size="1" color="gray">Insert at</Text>
       <TextField.Root value={index} onChange={(e) => setIndex((e.target as HTMLInputElement).value)} style={{ width: 64 }} />
-      <Select.Root value={author} onValueChange={(v) => setAuthor(v as any)}>
+      <Select.Root value={author} onValueChange={(v) => setAuthor(v as 'user' | 'assistant' | 'system' | 'tool')}>
         <Select.Trigger />
         <Select.Content>
           <Select.Item value="assistant">assistant</Select.Item>

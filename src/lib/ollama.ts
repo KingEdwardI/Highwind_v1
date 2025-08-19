@@ -57,11 +57,12 @@ export const chatStream = async ({ baseUrl, model, messages, options, signal, on
         try {
           const json = JSON.parse(line) as Record<string, unknown>;
           if (onRawLine) onRawLine(json);
-          if (json.message && typeof (json as any).message?.content === 'string') {
-            onDelta((json as any).message.content as string);
+          const jsonRecord = json as Record<string, unknown>;
+          if (jsonRecord.message && typeof (jsonRecord.message as Record<string, unknown>)?.content === 'string') {
+            onDelta((jsonRecord.message as Record<string, unknown>).content as string);
           }
-          if ((json as any).done) {
-            const d = json as any;
+          if (jsonRecord.done) {
+            const d = jsonRecord;
             if (typeof d.total_duration === 'number') summary.totalDurationMs = d.total_duration / 1_000_000;
             if (typeof d.prompt_eval_count === 'number') summary.promptEvalCount = d.prompt_eval_count;
             if (typeof d.eval_count === 'number') summary.evalCount = d.eval_count;
