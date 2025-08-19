@@ -16,15 +16,16 @@ export type ParseInput = {
  * 
  * Supported formats:
  * 1. OpenAI tool_calls array in response object
- * 2. XML: <call tool="name">args</call>
- * 3. Self-closing XML: <call tool="name" />
- * 4. Alternative XML: <tool name="name">args</tool>
- * 5. Function calls: function_name(args)
- * 6. JSON function calls: {"function": "name", "arguments": {...}}
- * 7. Bracket notation: [tool_name: args]
- * 8. At-mention style: @tool_name args
- * 9. Plain text patterns: "Call tool_name with args"
- * 10. Markdown code blocks with tool calls
+ * 2. Pipe-delimited: >||name|args||<
+ * 3. XML: <call tool="name">args</call>
+ * 4. Self-closing XML: <call tool="name" />
+ * 5. Alternative XML: <tool name="name">args</tool>
+ * 6. Function calls: function_name(args)
+ * 7. JSON function calls: {"function": "name", "arguments": {...}}
+ * 8. Bracket notation: [tool_name: args]
+ * 9. At-mention style: @tool_name args
+ * 10. Plain text patterns: "Call tool_name with args"
+ * 11. Markdown code blocks with tool calls
  */
 export const detectToolCalls = (input: string | ParseInput): DetectedToolCall[] => {
   const calls: DetectedToolCall[] = [];
@@ -49,6 +50,7 @@ export const detectToolCalls = (input: string | ParseInput): DetectedToolCall[] 
   
   // 2. Various text-based formats
   if (text) {
+    calls.push(...parsePipeDelimitedCalls(text));
     calls.push(...parseXMLToolCalls(text));
     calls.push(...parseFunctionCallSyntax(text));
     calls.push(...parseJSONFunctionCalls(text));
@@ -56,6 +58,32 @@ export const detectToolCalls = (input: string | ParseInput): DetectedToolCall[] 
     calls.push(...parseAtMentionStyle(text));
     calls.push(...parseMarkdownCodeBlocks(text));
     calls.push(...parsePlainTextPatterns(text));
+  }
+  
+  return calls;
+};
+
+/**
+ * Parse pipe-delimited tool calls: >||name|args||<
+ * This is our preferred custom format - distinctive and unambiguous
+ */
+const parsePipeDelimitedCalls = (text: string): DetectedToolCall[] => {
+  const calls: DetectedToolCall[] = [];
+  
+  // Match >||name|args||< where args can be JSON or simple text
+  const pipeRegex = />\|\|([a-zA-Z_][a-zA-Z0-9_]*)\|([^|]*)\|\|</g;
+  let match;
+  
+  while ((match = pipeRegex.exec(text)) !== null) {
+    const name = match[1].trim();
+    const argsStr = match[2].trim();
+    
+    calls.push({
+      name,
+      args: parseArgs(argsStr),
+      raw: match[0],
+      format: 'pipe-delimited'
+    });
   }
   
   return calls;

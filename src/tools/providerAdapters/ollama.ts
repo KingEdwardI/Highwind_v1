@@ -42,10 +42,11 @@ export const buildOllamaToolingSystemPrompt = (tools: RegisteredTool[] = listToo
 
   return [
     'You can use available tools to complete tasks.',
-    'When a tool is required, respond with ONLY one XML tag on a single line in this exact format:',
-    '<call tool="TOOL_NAME">{JSON_ARGUMENTS}</call>',
-    'Do not include any additional text around the XML tag.',
-    'If no tool is required, answer normally with no XML.',
+    'When a tool is required, respond with ONLY this format on a single line:',
+    '>||TOOL_NAME|{JSON_ARGUMENTS}||<',
+    'Example: >||get_time|{"locale":"en-US"}||<',
+    'Do not include any additional text around the tool call.',
+    'If no tool is required, answer normally.',
     '',
     'Available tools:',
     catalog,
