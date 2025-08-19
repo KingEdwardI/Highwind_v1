@@ -15,6 +15,7 @@ export const echoTool: ToolDefinition<Args, { echoed: string }> = {
   aliases: ['say'],
   requiresArgs: true,
   conversationRole: 'terminal',
+  autoContinue: 'never',
   argsSchema,
   resultSchema,
   execute: async (args) => {

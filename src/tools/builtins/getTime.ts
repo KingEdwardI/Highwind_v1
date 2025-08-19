@@ -26,7 +26,8 @@ export const getTimeTool: ToolDefinition<Args, { iso: string; formatted: string 
   keywords: ['time','date','clock','now'],
   aliases: ['time','clock'],
   requiresArgs: false,
-  conversationRole: 'informational',
+  conversationRole: 'terminal',
+  autoContinue: 'never',
   argsSchema,
   resultSchema,
   execute: async (args, ctx) => {

@@ -73,7 +73,8 @@ export const addTool: ToolDefinition<unknown, { sum: number }> = {
   keywords: ['sum','math','add','numbers'],
   aliases: ['sum','plus'],
   requiresArgs: true,
-  conversationRole: 'intermediate', // Usually continue after math operations
+  conversationRole: 'terminal',
+  autoContinue: 'never',
   argsSchema,
   resultSchema,
   execute: async (args) => {
