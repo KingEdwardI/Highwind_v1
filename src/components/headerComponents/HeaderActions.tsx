@@ -1,16 +1,15 @@
-// Header action buttons component
+// Header actions dropdown component
 
-import { Flex, Button } from "@radix-ui/themes";
-import { Plus, Hammer, FileJson, Syringe } from "lucide-react";
+import { DropdownMenu, Button } from "@radix-ui/themes";
+import { Settings, Hammer, FileJson, Syringe, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { createConversation } from "../../store/chatSlice";
-import { ToolsModal } from "../ToolsModal";
-import { HoldToClear } from "./HoldToClear";
+import { clearMessages } from "../../store/chatSlice";
+import { ToolsModalNew } from "../ToolsModalNew";
 import { SystemPromptDialog } from "./SystemPromptDialog";
 
 export const HeaderActions = () => {
-  const [toolsModalOpen, setToolsModalOpen] = useState(false);
+  const [devMenuOpen, setDevMenuOpen] = useState(false);
   const [systemPromptOpen, setSystemPromptOpen] = useState(false);
 
   const dispatch = useAppDispatch();
@@ -28,51 +27,49 @@ export const HeaderActions = () => {
     }
   };
 
+  const handleClearMessages = () => {
+    dispatch(clearMessages());
+  };
+
   return (
     <>
-      <Flex gap="2">
-        <Button
-          variant="outline"
-          size="2"
-          onClick={() => dispatch(createConversation(undefined))}
-          title="New conversation"
-        >
-          <Plus size={14} />
-        </Button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          <Button variant="outline" size="2" title="Actions">
+            <Settings size={16} />
+          </Button>
+        </DropdownMenu.Trigger>
+        
+        <DropdownMenu.Content align="end" style={{ minWidth: 200 }}>
+          <DropdownMenu.Item onSelect={() => setDevMenuOpen(true)}>
+            <Hammer size={14} style={{ marginRight: '8px' }} />
+            Dev Menu
+          </DropdownMenu.Item>
+          
+          <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
+          
+          <DropdownMenu.Item onSelect={() => setSystemPromptOpen(true)}>
+            <Syringe size={14} style={{ marginRight: '8px' }} />
+            System Prompt
+          </DropdownMenu.Item>
+          
+          <DropdownMenu.Item onSelect={handleCopyConversation}>
+            <FileJson size={14} style={{ marginRight: '8px' }} />
+            Copy JSON
+          </DropdownMenu.Item>
+          
+          <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
+          
+          <DropdownMenu.Item onSelect={handleClearMessages} style={{ color: 'var(--red-11)' }}>
+            <Trash2 size={14} style={{ marginRight: '8px' }} />
+            Clear Chat
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
 
-        <Button
-          variant="outline"
-          size="2"
-          onClick={() => setToolsModalOpen(true)}
-          title="Tools"
-        >
-          <Hammer size={14} />
-        </Button>
-
-        <Button
-          variant="outline"
-          size="2"
-          onClick={handleCopyConversation}
-          title="Copy conversation as JSON"
-        >
-          <FileJson size={14} />
-        </Button>
-
-        <Button
-          variant="outline"
-          size="2"
-          onClick={() => setSystemPromptOpen(true)}
-          title="System prompt"
-        >
-          <Syringe size={14} />
-        </Button>
-
-        <HoldToClear />
-      </Flex>
-
-      <ToolsModal 
-        open={toolsModalOpen} 
-        onOpenChange={setToolsModalOpen} 
+      <ToolsModalNew 
+        open={devMenuOpen} 
+        onOpenChange={setDevMenuOpen} 
       />
       
       <SystemPromptDialog 

@@ -1,4 +1,6 @@
-import { Flex, Switch, Text, TextField } from '@radix-ui/themes';
+import { Flex, Switch, Text, TextField, Button } from '@radix-ui/themes';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { resetDefaults } from '../../store/devSlice';
 import SectionCard from './SectionCard';
 
 type RunnerGuardsProps = {
@@ -10,6 +12,8 @@ type RunnerGuardsProps = {
 };
 
 const RunnerGuards = ({ timeoutMs, maxOutputKB, maxParallel, dryRun, onChange }: RunnerGuardsProps) => {
+  const dispatch = useAppDispatch();
+  const conversationId = useAppSelector(s => s.chat.currentConversationId);
   return (
     <SectionCard title="Runner Guards">
       <Flex direction="column" gap="2">
@@ -28,6 +32,11 @@ const RunnerGuards = ({ timeoutMs, maxOutputKB, maxParallel, dryRun, onChange }:
         <Flex align="center" justify="between" gap="3">
           <Text size="2" style={{ width: 140 }}>Dry Run Mode</Text>
           <Switch checked={dryRun} onCheckedChange={(checked) => onChange('dryRun', checked)} size="1" />
+        </Flex>
+        <Flex justify="end" mt="2">
+          <Button size="1" variant="soft" onClick={() => conversationId && dispatch(resetDefaults(conversationId))}>
+            Reset
+          </Button>
         </Flex>
       </Flex>
     </SectionCard>

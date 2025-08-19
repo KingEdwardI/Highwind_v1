@@ -61,6 +61,7 @@ export const addTool: ToolDefinition<unknown, { sum: number }> = {
   keywords: ['sum','math','add','numbers'],
   aliases: ['sum','plus'],
   requiresArgs: true,
+  conversationRole: 'intermediate', // Usually continue after math operations
   execute: async (args) => {
     const numbers = coerceNumbers(args);
     if (numbers.length === 0) {

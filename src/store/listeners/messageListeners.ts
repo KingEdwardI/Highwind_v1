@@ -8,6 +8,7 @@ import { invokeTool } from '../toolSlice';
 import { OLLAMA_BASE_URL } from '../../lib/config';
 import type { RootState } from '../index';
 import { controllerMap, extractErrorDetails } from './shared';
+import { filterValidMessages, toOllamaMessage, hasItems, isOpenAIModel } from '../../lib/ramda-utils';
 
 // Listen for new user messages and handle chat streaming
 export const addMessageListener = {
@@ -35,8 +36,9 @@ export const addMessageListener = {
       listenerApi.dispatch(updateMessageStatus({ id: message.id, status: 'sent' }));
 
       const state = listenerApi.getState() as RootState;
-      const { selectedModel, messages, activeAbortId } = state.chat;
+      const { selectedModel, messages, activeAbortId, currentConversationId } = state.chat;
       const { chat: chatSettings } = state.settings.settings;
+      const { dev: devState } = state;
 
       // Prevent concurrent generations unless canceled
       if (activeAbortId) {
@@ -44,58 +46,26 @@ export const addMessageListener = {
         return;
       }
 
-      const openAIModels = new Set(['gpt-4o-mini','gpt-4o','gpt-4-turbo']);
-      const isOpenAI = openAIModels.has(selectedModel);
-      if (isOpenAI) return; // leave OpenAI for later
+      // Skip processing for OpenAI models (handled elsewhere)
+      if (isOpenAIModel(selectedModel)) return;
 
       // Build history: include prior context but strip assistant error messages from context sent to the model
       // Prepend a lightweight system hint that tools exist, with a simple call format
       const toolDefs = listToolDefs();
-      const toolsInstruction = toolDefs.length > 0
+      const toolsInstruction = hasItems(toolDefs)
         ? `You can call tools by emitting a single <call tool="TOOL_NAME">{JSON_ARGS}</call> block when appropriate. Available tools: ` +
           toolDefs.map(t => `${t.name} - ${t.description}`).join('; ')
         : '';
 
-      const history: OllamaMessage[] = (
-        (toolsInstruction
+      const history: OllamaMessage[] = [
+        // Add system message if tools are available
+        ...(toolsInstruction
           ? [{ role: 'system', content: toolsInstruction } as OllamaMessage]
           : []
-        ).concat(
-          messages
-            .filter((m: unknown) => {
-              const message = m as Record<string, unknown>;
-              // Filter out error messages from being sent to assistant
-              if (!message) return false;
-              
-              // Keep all user messages
-              if (message.isUser) return true;
-              
-              // Filter out tool messages to avoid polluting context
-              if (message.kind === 'tool') return false;
-              
-              // Filter out assistant messages that are errors
-              if (message.isUser === false) {
-                // Remove messages with Error model
-                if (message.model === 'Error') return false;
-                
-                // Remove messages with failed status
-                if (message.status === 'failed') return false;
-                
-                // Remove messages that have error details
-                if (message.errorDetails) return false;
-              }
-              
-              return true;
-            })
-            .map((m: unknown) => {
-              const message = m as Record<string, unknown>;
-              return {
-                role: message.isUser ? 'user' : 'assistant',
-                content: message.text as string,
-              };
-            })
-        )
-      ) as OllamaMessage[];
+        ),
+        // Use Ramda utilities for clean, functional message filtering and transformation
+        ...filterValidMessages(messages).map(toOllamaMessage)
+      ];
 
       // Placeholder assistant message
       const assistantId = Date.now().toString();
@@ -123,8 +93,10 @@ export const addMessageListener = {
         model: selectedModel,
         messages: history,
         options: {
-          temperature: chatSettings.temperature,
-          num_predict: chatSettings.maxTokens,
+          temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
+          num_predict: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
+          top_p: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topP : undefined,
+          top_k: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topK : undefined,
         },
         signal: controller.signal,
         onDelta: (delta) => {
@@ -152,9 +124,17 @@ export const addMessageListener = {
           const stateNow = listenerApi.getState() as RootState;
           const assistantMsg = stateNow.chat.messages.find((m) => m.id === assistantId);
           const text: string = assistantMsg?.text || '';
-          const calls = detectToolCalls(text);
+          
+          // Use comprehensive parser - try both text and any structured response data
+          const calls = detectToolCalls({
+            text,
+            // Future: also pass response object from OpenAI API calls
+            toolCalls: [],
+            response: null
+          });
 
-          if (calls.length > 0) {
+          if (hasItems(calls)) {
+            console.log(`🔧 Detected ${calls.length} tool calls:`, calls.map(c => `${c.name} (${c.format})`));
             let seq = 0;
             for (const call of calls) {
               const toolMsgId = `${assistantId}:tool:${call.name}:${Date.now()}:${seq++}`;

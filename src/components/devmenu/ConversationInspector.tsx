@@ -25,17 +25,21 @@ const ConversationInspector = () => {
 
   return (
     <SectionCard title="Conversation Inspector">
-      <Flex direction="column" gap="2">
+      <Box className="inspector-content" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%' }}>
         <Text size="1" color="gray">Edit conversation messages JSON below. Changes apply immediately to the active conversation.</Text>
-        <TextArea
-          value={editor}
-          onChange={(e) => setEditor(e.target.value)}
-          style={{ fontFamily: 'var(--font-family)', minHeight: 220 }}
-        />
-        <Flex gap="2" justify="end">
-          <Button variant="soft" onClick={handleRefresh}>Load current</Button>
-          <Button onClick={handleApply}>Apply</Button>
-        </Flex>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, flex: 1 }}>
+          <Box style={{ flex: 1, minHeight: 0 }}>
+            <TextArea
+              value={editor}
+              onChange={(e) => setEditor(e.target.value)}
+              style={{ fontFamily: 'var(--font-family)', height: '100%', width: '100%', resize: 'none' }}
+            />
+          </Box>
+          <Flex gap="2" justify="end">
+            <Button variant="soft" onClick={handleRefresh}>Load current</Button>
+            <Button onClick={handleApply}>Apply</Button>
+          </Flex>
+        </Box>
 
         <Box style={{ borderTop: '1px solid var(--gray-6)', marginTop: 8, paddingTop: 8 }}>
           <Text size="2">Quick edit</Text>
@@ -44,7 +48,7 @@ const ConversationInspector = () => {
             <QuickRemove onRemove={(id) => dispatch(devRemoveMessage(id))} />
           </Flex>
         </Box>
-      </Flex>
+      </Box>
     </SectionCard>
   );
 };
@@ -54,11 +58,11 @@ const QuickInsert = ({ onInsert }: { onInsert: (index: number, msg: Message) => 
   const [text, setText] = useState('Hello');
   const [author, setAuthor] = useState<'user' | 'assistant' | 'system' | 'tool'>('assistant');
   return (
-    <Flex align="center" gap="2">
+    <Flex align="center" gap="2" wrap="wrap" style={{ width: '100%' }}>
       <Text size="1" color="gray">Insert at</Text>
       <TextField.Root value={index} onChange={(e) => setIndex((e.target as HTMLInputElement).value)} style={{ width: 64 }} />
       <Select.Root value={author} onValueChange={(v) => setAuthor(v as 'user' | 'assistant' | 'system' | 'tool')}>
-        <Select.Trigger />
+        <Select.Trigger style={{ width: 120 }} />
         <Select.Content>
           <Select.Item value="assistant">assistant</Select.Item>
           <Select.Item value="user">user</Select.Item>
@@ -66,7 +70,7 @@ const QuickInsert = ({ onInsert }: { onInsert: (index: number, msg: Message) => 
           <Select.Item value="tool">tool</Select.Item>
         </Select.Content>
       </Select.Root>
-      <TextField.Root value={text} onChange={(e) => setText((e.target as HTMLInputElement).value)} style={{ width: 280 }} />
+      <TextField.Root value={text} onChange={(e) => setText((e.target as HTMLInputElement).value)} style={{ width: 'min(320px, 100%)' }} />
       <Button
         size="1"
         onClick={() => onInsert(parseInt(index || '0', 10) || 0, {
@@ -85,9 +89,9 @@ const QuickInsert = ({ onInsert }: { onInsert: (index: number, msg: Message) => 
 const QuickRemove = ({ onRemove }: { onRemove: (id: string) => void }) => {
   const [id, setId] = useState('');
   return (
-    <Flex align="center" gap="2">
+    <Flex align="center" gap="2" wrap="wrap" style={{ width: '100%' }}>
       <Text size="1" color="gray">Remove id</Text>
-      <TextField.Root value={id} onChange={(e) => setId((e.target as HTMLInputElement).value)} style={{ width: 260 }} />
+      <TextField.Root value={id} onChange={(e) => setId((e.target as HTMLInputElement).value)} style={{ width: 'min(320px, 100%)' }} />
       <Button size="1" variant="soft" color="red" onClick={() => id && onRemove(id)}>Remove</Button>
     </Flex>
   );

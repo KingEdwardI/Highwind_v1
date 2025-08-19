@@ -61,6 +61,22 @@ toolListenerMiddleware.startListening({
       if (result.ok) {
         listenerApi.dispatch(appendToMessageText({ id, delta: `Tool ${name} → ${JSON.stringify(result.result)}` }));
         listenerApi.dispatch(updateMessageStatus({ id, status: 'sent' }));
+        
+        // Auto-continue: For assistant-initiated tools, trigger follow-up
+        if (initiatedBy === 'assistant' && shouldAutoContinue(name, result.result)) {
+          console.log(`🔄 Auto-continuing conversation after tool ${name}`);
+          
+          // Add a brief delay to let the UI update, then send follow-up
+          setTimeout(() => {
+            listenerApi.dispatch(addMessage({
+              id: `auto-continue-${Date.now()}`,
+              text: generateFollowUpMessage(name, result.result),
+              isUser: true,
+              timestamp: new Date().toISOString(),
+              status: 'sending',
+            }));
+          }, 500);
+        }
       } else {
         listenerApi.dispatch(appendToMessageText({ id, delta: `Tool ${name} error → ${result.error.message}` }));
         if (result.error.details) {
@@ -87,5 +103,56 @@ toolListenerMiddleware.startListening({
     }
   }
 });
+
+/**
+ * Determines if conversation should auto-continue after a tool execution
+ * Now uses tool metadata instead of hardcoded names - SCALABLE! 🎯
+ */
+const shouldAutoContinue = (toolName: string, result: unknown): boolean => {
+  const tool = getTool(toolName);
+  
+  if (!tool) return false;
+  
+  // Check explicit tool configuration first
+  if (tool.autoContinue === 'never') return false;
+  if (tool.autoContinue === true) return true;
+  
+  // Check conversation role
+  if (tool.conversationRole === 'terminal') return false; // say, display, etc.
+  if (tool.conversationRole === 'intermediate') return true; // fetch, transform, etc.
+  
+  // Skip if result is just acknowledgment
+  if (typeof result === 'object' && result && 
+      JSON.stringify(result).includes('tool was called')) {
+    return false;
+  }
+  
+  // Default heuristic: auto-continue if result has meaningful data
+  if (tool.autoContinue === 'auto' || tool.autoContinue === undefined) {
+    return Boolean(result && typeof result === 'object' && 
+           Object.keys(result as Record<string, unknown>).length > 0);
+  }
+  
+  return false;
+};
+
+/**
+ * Generates a follow-up message to continue the conversation
+ */
+const generateFollowUpMessage = (toolName: string, result: unknown): string => {
+  const resultSnippet = typeof result === 'string' 
+    ? result.slice(0, 100) 
+    : JSON.stringify(result).slice(0, 100);
+    
+  const followUps = [
+    `The ${toolName} tool returned: ${resultSnippet}. What should I do with this information?`,
+    `Got results from ${toolName}: ${resultSnippet}. How can I help you use this?`,
+    `Tool ${toolName} completed with: ${resultSnippet}. What's the next step?`
+  ];
+  
+  // Rotate through different follow-up styles
+  const index = Date.now() % followUps.length;
+  return followUps[index];
+};
 
 

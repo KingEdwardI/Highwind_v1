@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "py:setup": "python3 -m venv tools-py/.venv && tools-py/.venv/bin/pip install -U pip && tools-py/.venv/bin/pip install -r tools-py/requirements.txt",
+    "py:run:click-spotify": "tools-py/.venv/bin/python tools-py/click_spotify.py --template spotify.png --click"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "^1.1.12",
@@ -41,6 +43,7 @@
     "@redux-devtools/extension": "^3.3.0",
     "@redux-devtools/remote": "^0.9.5",
     "@tauri-apps/cli": "^2",
+    "@tauri-apps/plugin-shell": "^2.3.0",
     "@types/ramda": "^0.31.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",

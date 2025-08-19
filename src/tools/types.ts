@@ -15,6 +15,9 @@ export type ToolDefinition<Args = unknown, Result = unknown> = {
   keywords?: string[];
   aliases?: string[];
   requiresArgs?: boolean;
+  // Conversation flow metadata
+  autoContinue?: boolean | 'auto' | 'never'; // auto = decide based on result
+  conversationRole?: 'terminal' | 'intermediate' | 'informational'; // hint for auto-continue
 };
 
 export type RegisteredTool = ToolDefinition<unknown, unknown>;

@@ -10,6 +10,7 @@ export const sayTool: ToolDefinition<Args, { echoed: string }> = {
   keywords: ['echo'],
   aliases: ['echo'],
   requiresArgs: true,
+  conversationRole: 'terminal', // Don't auto-continue after say
   validateArgs: (args: unknown): asserts args is Args => {
     if (typeof args === 'string') return;
     const a = args as Record<string, unknown>;

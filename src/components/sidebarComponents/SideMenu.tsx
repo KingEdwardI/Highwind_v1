@@ -8,6 +8,7 @@ import { createConversation, switchConversation } from "../../store/chatSlice";
 import { updateAppearance } from "../../store/settingsSlice";
 import { ChatItem } from "./ChatItem";
 import { useResizeHandle } from "./ResizeHandle";
+import { hasItems } from "../../lib/ramda-utils";
 
 const ROW_HEIGHT_PX = 36; // approximate row height for chat items
 const MAX_VISIBLE_ROWS = 7;
@@ -27,7 +28,7 @@ export const SideMenu = () => {
       .sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
   }, [conversations]);
 
-  const hasChats = chats.length > 0;
+  const hasChats = hasItems(chats);
   const maxHeight = ROW_HEIGHT_PX * MAX_VISIBLE_ROWS;
 
   return (
@@ -51,7 +52,23 @@ export const SideMenu = () => {
       }}>
         {/* Header row */}
         <Flex align="center" justify="between" style={{ padding: "6px 8px" }}>
-          <Text size="3" weight="bold">Chats</Text>
+          <Flex align="center" gap="2">
+            <Text size="3" weight="bold">Chats</Text>
+            <Button
+              variant="ghost"
+              size="1"
+              onClick={() => dispatch(createConversation(undefined))}
+              title="New chat"
+              style={{ 
+                padding: 4, 
+                marginLeft: 8,
+                border: "1px solid var(--gray-5)",
+                borderRadius: 4
+              }}
+            >
+              <Plus size={14} />
+            </Button>
+          </Flex>
           <Button
             variant="ghost"
             size="1"

@@ -10,6 +10,7 @@ export const getTimeTool: ToolDefinition<Args, { iso: string; formatted: string 
   keywords: ['time','date','clock','now'],
   aliases: ['time','clock'],
   requiresArgs: false,
+  conversationRole: 'informational', // Usually want to continue after getting time
   validateArgs: (args: unknown): asserts args is Args => {
     if (args === undefined || args === null) return;
     const a = args as Record<string, unknown>;

@@ -1,6 +1,8 @@
-import DevModal from './devmenu/DevModal';
+// Wrapper for the new DevMenu component
 
-export function ToolsModal({
+import DevMenuNew from './devmenu/DevMenuNew';
+
+export function ToolsModalNew({
   open,
   onOpenChange,
 }: {
@@ -8,7 +10,7 @@ export function ToolsModal({
   onOpenChange: (open: boolean) => void;
 }) {
   return (
-    <DevModal 
+    <DevMenuNew 
       isOpen={open} 
       onClose={() => onOpenChange(false)} 
     />

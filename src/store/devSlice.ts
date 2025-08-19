@@ -12,6 +12,12 @@ export interface DevProfile {
     maxParallel: number;
     dryRun: boolean;
   };
+  modelParams: {                                     // model parameters
+    temperature: number;
+    maxTokens: number;
+    topP: number;
+    topK: number;
+  };
   allowlist: { domains: string[] };                  // net.fetch gate
   recentRuns: Array<{                                // ring buffer (max 10)
     ts: number;
@@ -39,6 +45,12 @@ const createDefaultProfile = (): DevProfile => ({
     maxOutputKB: 1024,                              // 1MB
     maxParallel: 3,
     dryRun: false,
+  },
+  modelParams: {
+    temperature: 0.7,
+    maxTokens: 2048,
+    topP: 0.9,
+    topK: 40,
   },
   allowlist: { domains: [] },                        // empty = block all external requests
   recentRuns: [],
@@ -134,6 +146,24 @@ export const devSlice = createSlice({
       delete state.askedPermissions[conversationId];
     },
     
+    resetDefaults: (state, action: PayloadAction<string>) => {
+      const conversationId = action.payload;
+      const profile = state.profiles[conversationId] || createDefaultProfile();
+      state.profiles[conversationId] = {
+        ...profile,
+        defaults: { ...state.globalDefaults.defaults },
+      };
+    },
+    
+    resetModelParams: (state, action: PayloadAction<string>) => {
+      const conversationId = action.payload;
+      const profile = state.profiles[conversationId] || createDefaultProfile();
+      state.profiles[conversationId] = {
+        ...profile,
+        modelParams: { ...state.globalDefaults.modelParams },
+      };
+    },
+    
     updateDefaults: (state, action: PayloadAction<{ 
       conversationId: string; 
       defaults: Partial<DevProfile['defaults']> 
@@ -143,6 +173,18 @@ export const devSlice = createSlice({
       state.profiles[conversationId] = {
         ...profile,
         defaults: { ...profile.defaults, ...defaults },
+      };
+    },
+    
+    updateModelParams: (state, action: PayloadAction<{ 
+      conversationId: string; 
+      modelParams: Partial<DevProfile['modelParams']> 
+    }>) => {
+      const { conversationId, modelParams } = action.payload;
+      const profile = state.profiles[conversationId] || createDefaultProfile();
+      state.profiles[conversationId] = {
+        ...profile,
+        modelParams: { ...profile.modelParams, ...modelParams },
       };
     },
     
@@ -169,7 +211,10 @@ export const {
   setToolPermission,
   markPermissionAsked,
   resetProfile,
+  resetDefaults,
   updateDefaults,
+  resetModelParams,
+  updateModelParams,
   updateAllowlist,
 } = devSlice.actions;
 

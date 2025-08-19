@@ -8,6 +8,7 @@ import { requestOllamaModels, groupOllamaModels } from "../../store/modelsSlice"
 import { setSelectedModel } from "../../store/chatSlice";
 import axios from "axios";
 import { OLLAMA_BASE_URL } from "../../lib/config";
+import { isEmptyArray } from "../../lib/ramda-utils";
 
 export type ModelItem = { name: string; provider: "OpenAI" | "Ollama" };
 
@@ -50,7 +51,7 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
   ];
 
   const ollamaGroups = useMemo(() => {
-    if (!ollamaModels || ollamaModels.length === 0) {
+    if (!ollamaModels || isEmptyArray(ollamaModels)) {
       return [{ name: "Llama", models: ["llama2"] }];
     }
     return groupOllamaModels(ollamaModels);
@@ -141,7 +142,7 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
           </DropdownMenu.Item>
         ))}
 
-        <DropdownMenu.Separator />
+        <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
 
         {/* Ollama Models */}
         <DropdownMenu.Label>Ollama {isLoading && "(Loading...)"}</DropdownMenu.Label>
@@ -186,7 +187,7 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
         );
         })}
 
-        <DropdownMenu.Separator />
+        <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
 
         {/* Direct Model Input */}
         <DropdownMenu.Sub>

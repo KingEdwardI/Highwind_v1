@@ -8,6 +8,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { CommandMenu, useCommandItems } from "../CommandMenu";
 import { CommandInspector } from "../CommandInspector";
 import { useMessageHandler } from "./MessageHandler";
+import { hasItems } from "../../lib/ramda-utils";
 
 export const ChatInput = () => {
   const [message, setMessage] = useState("");
@@ -32,7 +33,7 @@ export const ChatInput = () => {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (showMenu && menuItems.length > 0) {
+    if (showMenu && hasItems(menuItems)) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setMenuIndex((prev) => Math.min(prev + 1, menuItems.length - 1));
@@ -65,7 +66,7 @@ export const ChatInput = () => {
     setMessage(value);
     
     // Show command menu for commands starting with ':'
-    const shouldShowMenu = value.startsWith(':') && value.length > 1;
+    const shouldShowMenu = value.startsWith(':');
     setShowMenu(shouldShowMenu);
     if (shouldShowMenu) {
       setMenuIndex(0);
@@ -96,7 +97,7 @@ export const ChatInput = () => {
         />
       )}
       
-      {showMenu && menuItems.length > 0 && (
+      {showMenu && hasItems(menuItems) && (
         <CommandMenu
           query={message}
           visible={true}
