@@ -1,4 +1,5 @@
 import type { ToolDefinition } from '../../tools/types';
+import { z } from 'zod';
 
 const coerceNumbers = (input: unknown): number[] => {
   // Accept a variety of shapes: {a,b}, [..], {numbers:[..]}, {input:string}, string
@@ -53,6 +54,17 @@ const coerceNumbers = (input: unknown): number[] => {
   return nums;
 };
 
+const argsSchema = z.union([
+  z.object({ a: z.number(), b: z.number() }).strict(),
+  z.object({ numbers: z.array(z.number().finite().safe()) }).strict(),
+  z.object({ input: z.string().min(1) }).strict(),
+  z.array(z.unknown()),
+  z.number().finite(),
+  z.string().min(1),
+]);
+
+const resultSchema = z.object({ sum: z.number() });
+
 export const addTool: ToolDefinition<unknown, { sum: number }> = {
   name: 'add',
   description: 'Return the sum of numbers.',
@@ -62,6 +74,8 @@ export const addTool: ToolDefinition<unknown, { sum: number }> = {
   aliases: ['sum','plus'],
   requiresArgs: true,
   conversationRole: 'intermediate', // Usually continue after math operations
+  argsSchema,
+  resultSchema,
   execute: async (args) => {
     const numbers = coerceNumbers(args);
     if (numbers.length === 0) {

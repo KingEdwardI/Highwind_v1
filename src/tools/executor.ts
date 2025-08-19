@@ -65,8 +65,13 @@ export const executeToolByName = async (
       checkAllowlist(args, devProfile.allowlist.domains);
     }
     
-    // Validation
-    if (tool.validateArgs) (tool.validateArgs as (a: unknown) => void)(args);
+    // Validation / parsing via Zod schema (preferred) or legacy validateArgs
+    let parsedArgs: unknown = args;
+    if (tool.argsSchema) {
+      parsedArgs = (tool.argsSchema as { parse: (v: unknown) => unknown }).parse(args);
+    } else if (tool.validateArgs) {
+      (tool.validateArgs as (a: unknown) => void)(args);
+    }
     
     // Apply dev guards
     const timeoutMs = Math.min(tool.timeoutMs ?? 10_000, devProfile.defaults.timeoutMs);
@@ -83,7 +88,7 @@ export const executeToolByName = async (
     }
     
     // Execute tool
-    const result = await withTimeout(tool.execute(args, ctx), timeoutMs, ctx.signal);
+    const result = await withTimeout(tool.execute(parsedArgs as never, ctx), timeoutMs, ctx.signal);
     const truncatedResult = truncateOutput(result, devProfile.defaults.maxOutputKB);
     
     return { ok: true, name, args, result: truncatedResult, durationMs: Date.now() - start };
