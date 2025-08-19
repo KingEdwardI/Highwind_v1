@@ -8,10 +8,12 @@ type RunnerGuardsProps = {
   maxOutputKB: number;
   maxParallel: number;
   dryRun: boolean;
-  onChange: (field: 'timeoutMs' | 'maxOutputKB' | 'maxParallel' | 'dryRun', value: number | boolean) => void;
+  exposeOpenAITools?: boolean;
+  useOllamaXmlPrompt?: boolean;
+  onChange: (field: 'timeoutMs' | 'maxOutputKB' | 'maxParallel' | 'dryRun' | 'exposeOpenAITools' | 'useOllamaXmlPrompt', value: number | boolean) => void;
 };
 
-const RunnerGuards = ({ timeoutMs, maxOutputKB, maxParallel, dryRun, onChange }: RunnerGuardsProps) => {
+const RunnerGuards = ({ timeoutMs, maxOutputKB, maxParallel, dryRun, exposeOpenAITools, useOllamaXmlPrompt, onChange }: RunnerGuardsProps) => {
   const dispatch = useAppDispatch();
   const conversationId = useAppSelector(s => s.chat.currentConversationId);
   return (
@@ -32,6 +34,14 @@ const RunnerGuards = ({ timeoutMs, maxOutputKB, maxParallel, dryRun, onChange }:
         <Flex align="center" justify="between" gap="3">
           <Text size="2" style={{ width: 140 }}>Dry Run Mode</Text>
           <Switch checked={dryRun} onCheckedChange={(checked) => onChange('dryRun', checked)} size="1" />
+        </Flex>
+        <Flex align="center" justify="between" gap="3">
+          <Text size="2" style={{ width: 140 }}>Expose OpenAI Tools</Text>
+          <Switch checked={!!exposeOpenAITools} onCheckedChange={(checked) => onChange('exposeOpenAITools', checked)} size="1" />
+        </Flex>
+        <Flex align="center" justify="between" gap="3">
+          <Text size="2" style={{ width: 140 }}>Ollama XML Tool Calls</Text>
+          <Switch checked={!!useOllamaXmlPrompt} onCheckedChange={(checked) => onChange('useOllamaXmlPrompt', checked)} size="1" />
         </Flex>
         <Flex justify="end" mt="2">
           <Button size="1" variant="soft" onClick={() => conversationId && dispatch(resetDefaults(conversationId))}>

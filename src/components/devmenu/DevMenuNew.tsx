@@ -45,7 +45,7 @@ const DevMenuNew = ({ isOpen, onClose }: DevMenuNewProps) => {
     dispatch(setToolPermission({ conversationId: currentConversationId, toolName, permission }));
   };
 
-  const handleDefaultsChange = (field: 'timeoutMs' | 'maxOutputKB' | 'maxParallel' | 'dryRun', value: number | boolean) => {
+  const handleDefaultsChange = (field: 'timeoutMs' | 'maxOutputKB' | 'maxParallel' | 'dryRun' | 'exposeOpenAITools' | 'useOllamaXmlPrompt', value: number | boolean) => {
     if (!currentConversationId) return;
     dispatch(updateDefaults({ conversationId: currentConversationId, defaults: { [field]: value } }));
   };
@@ -88,7 +88,9 @@ const DevMenuNew = ({ isOpen, onClose }: DevMenuNewProps) => {
             maxOutputKB={profile.defaults.maxOutputKB}
             maxParallel={profile.defaults.maxParallel}
             dryRun={profile.defaults.dryRun}
-            onChange={handleDefaultsChange}
+            exposeOpenAITools={profile.defaults.exposeOpenAITools}
+            useOllamaXmlPrompt={profile.defaults.useOllamaXmlPrompt}
+            onChange={(field, value) => handleDefaultsChange(field as any, value)}
           />
         );
       case 'history':

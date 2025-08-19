@@ -1,12 +1,13 @@
 // Model selection dropdown component
 
-import { DropdownMenu, Button, Text, Box, Callout } from "@radix-ui/themes";
+import { DropdownMenu, Button, Text, Box, Callout, Badge } from "@radix-ui/themes";
 import { ChevronDown, Cpu } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { requestOllamaModels, groupOllamaModels } from "../../store/modelsSlice";
 import { setSelectedModel } from "../../store/chatSlice";
 import axios from "axios";
+import { suggestedOllamaToolModels } from "../../tools/providerAdapters/ollama";
 import { OLLAMA_BASE_URL } from "../../lib/config";
 import { isEmptyArray } from "../../lib/ramda-utils";
 
@@ -162,6 +163,7 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
               {group.models.map((modelName) => {
                 const item = { name: modelName, provider: "Ollama" as const };
                 const isAvailable = knownOllamaSet.has(modelName);
+                const capability = suggestedOllamaToolModels.find(m => m.model === modelName)?.capability;
                 return (
                   <DropdownMenu.Item
                     key={modelName}
@@ -179,6 +181,12 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
                   >
                     <Text size="2">{modelName}</Text>
                     {!isAvailable && <Text size="1" color="gray"> (Pull)</Text>}
+                    {capability === 'tool-use-optimized' && (
+                      <Badge size="1" variant="soft" color="green" style={{ marginLeft: 6 }}>Tool-optimized</Badge>
+                    )}
+                    {capability === 'good-when-prompted' && (
+                      <Badge size="1" variant="soft" color="yellow" style={{ marginLeft: 6 }}>Tool-friendly</Badge>
+                    )}
                   </DropdownMenu.Item>
                 );
               })}

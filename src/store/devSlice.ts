@@ -11,6 +11,8 @@ export interface DevProfile {
     maxOutputKB: number;
     maxParallel: number;
     dryRun: boolean;
+    exposeOpenAITools: boolean;                      // include function specs in provider requests
+    useOllamaXmlPrompt: boolean;                     // inject XML tool-call system prompt
   };
   modelParams: {                                     // model parameters
     temperature: number;
@@ -45,6 +47,8 @@ const createDefaultProfile = (): DevProfile => ({
     maxOutputKB: 1024,                              // 1MB
     maxParallel: 3,
     dryRun: false,
+    exposeOpenAITools: true,
+    useOllamaXmlPrompt: true,
   },
   modelParams: {
     temperature: 0.7,

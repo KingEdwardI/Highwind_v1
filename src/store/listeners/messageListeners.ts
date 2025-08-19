@@ -3,6 +3,7 @@
 import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, setMessageError } from '../chatSlice';
 import { chatStream, OllamaMessage } from '../../lib/ollama';
 import { listToolDefs } from '../../tools/registry';
+import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
 import { detectToolCalls } from '../../lib/toolCall';
 import { invokeTool } from '../toolSlice';
 import { OLLAMA_BASE_URL } from '../../lib/config';
@@ -49,12 +50,11 @@ export const addMessageListener = {
       // Skip processing for OpenAI models (handled elsewhere)
       if (isOpenAIModel(selectedModel)) return;
 
-      // Build history: include prior context but strip assistant error messages from context sent to the model
-      // Prepend a lightweight system hint that tools exist, with a simple call format
+      // Build history: optionally add an XML tool-call system prompt
       const toolDefs = listToolDefs();
-      const toolsInstruction = hasItems(toolDefs)
-        ? `You can call tools by emitting a single <call tool="TOOL_NAME">{JSON_ARGS}</call> block when appropriate. Available tools: ` +
-          toolDefs.map(t => `${t.name} - ${t.description}`).join('; ')
+      const useXmlPrompt = currentConversationId ? (devState.profiles[currentConversationId]?.defaults.useOllamaXmlPrompt ?? true) : true;
+      const toolsInstruction = hasItems(toolDefs) && useXmlPrompt
+        ? buildOllamaToolingSystemPrompt(toolDefs as any)
         : '';
 
       const history: OllamaMessage[] = [

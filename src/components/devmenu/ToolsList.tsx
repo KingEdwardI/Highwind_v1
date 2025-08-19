@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Badge, Box, Flex, ScrollArea, Switch, Text, TextField } from '@radix-ui/themes';
+import { Badge, Box, Flex, ScrollArea, Switch, Text, TextField, Button } from '@radix-ui/themes';
 import { ChevronDown, Search } from 'lucide-react';
 import SectionCard from './SectionCard';
+import { toOpenAITool } from '../../tools/providerAdapters/openai';
+import { toOllamaToolSpec } from '../../tools/providerAdapters/ollama';
 import PermissionSelect from './PermissionSelect';
 import { listToolDefs } from '../../tools/registry';
 import type { Permission } from '../../store/devSlice';
@@ -74,6 +76,23 @@ const ToolsList = ({ isToolEnabled, getToolPermission, onToggle, onPermissionCha
                       {tool.description}
                     </Text>
                   )}
+                  <Flex align="center" gap="2" wrap="wrap" style={{ marginBottom: 6 }}>
+                    {tool.argsSchema && <Badge variant="soft" size="1">Schema</Badge>}
+                    {tool.conversationRole && <Badge variant="soft" size="1">{tool.conversationRole}</Badge>}
+                    {tool.requiresArgs && <Badge variant="soft" size="1">requires args</Badge>}
+                  </Flex>
+                  <Flex align="center" gap="2" style={{ marginBottom: 6 }}>
+                    <Button size="1" variant="soft" onClick={(e) => {
+                      e.stopPropagation();
+                      const spec = toOpenAITool(tool as any);
+                      navigator.clipboard.writeText(JSON.stringify(spec, null, 2));
+                    }}>Copy OpenAI Spec</Button>
+                    <Button size="1" variant="soft" onClick={(e) => {
+                      e.stopPropagation();
+                      const spec = toOllamaToolSpec(tool as any);
+                      navigator.clipboard.writeText(JSON.stringify(spec, null, 2));
+                    }}>Copy Ollama Spec</Button>
+                  </Flex>
                   <Flex align="center" gap="2">
                     <Text size="1" color="gray">Permission</Text>
                     <PermissionSelect permission={permission} onChange={(value) => onPermissionChange(tool.name, value)} />
