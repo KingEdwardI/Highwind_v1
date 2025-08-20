@@ -23,6 +23,9 @@ export type ToolDefinition<Args = unknown, Result = unknown> = {
   // Conversation flow metadata
   autoContinue?: boolean | 'auto' | 'never'; // auto = decide based on result
   conversationRole?: 'terminal' | 'intermediate' | 'informational'; // hint for auto-continue
+  // Security & permissions
+  scopes?: string[]; // e.g., ['fs:read', 'network:*', 'system:exec']
+  sideEffects?: boolean; // true if tool modifies state, false if read-only
 };
 
 export type RegisteredTool = ToolDefinition<unknown, unknown>;

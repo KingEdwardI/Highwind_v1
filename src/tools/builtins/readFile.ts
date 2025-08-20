@@ -1,0 +1,32 @@
+import { readFile } from 'fs/promises';
+import { z } from 'zod';
+import type { ToolDefinition } from '../types';
+
+const argsSchema = z.object({
+  path: z.string().describe('Path to the file to read'),
+});
+
+const resultSchema = z.object({
+  content: z.string().describe('File contents'),
+  bytes: z.number().describe('File size in bytes'),
+});
+
+export const readFileTool: ToolDefinition<
+  z.infer<typeof argsSchema>,
+  z.infer<typeof resultSchema>
+> = {
+  name: 'porygon.fs.readFile',
+  description: 'Read a UTF-8 file',
+  argsSchema,
+  resultSchema,
+  scopes: ['fs:read'],
+  sideEffects: false,
+  
+  async execute(args) {
+    const content = await readFile(args.path, 'utf-8');
+    return {
+      content,
+      bytes: Buffer.byteLength(content, 'utf-8'),
+    };
+  },
+};
