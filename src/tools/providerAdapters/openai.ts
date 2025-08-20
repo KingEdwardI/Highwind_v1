@@ -1,18 +1,10 @@
 import { z } from 'zod';
 import { default as zodToJsonSchema } from 'zod-to-json-schema';
+import type { ChatCompletionTool } from 'openai/resources/chat/completions';
 import { listToolDefs } from '../registry';
 import type { RegisteredTool } from '../types';
 
-export type OpenAIFunctionTool = {
-  type: 'function';
-  function: {
-    name: string;
-    description?: string;
-    parameters: unknown;
-  };
-};
-
-export const toOpenAITool = (tool: RegisteredTool): OpenAIFunctionTool => {
+export const toOpenAITool = (tool: RegisteredTool): ChatCompletionTool => {
   const parameters = tool.argsSchema
     ? zodToJsonSchema(tool.argsSchema as z.ZodTypeAny, tool.name)
     : { type: 'object', properties: {} };
@@ -27,7 +19,7 @@ export const toOpenAITool = (tool: RegisteredTool): OpenAIFunctionTool => {
   };
 };
 
-export const listOpenAITools = (): OpenAIFunctionTool[] => {
+export const listOpenAITools = (): ChatCompletionTool[] => {
   return listToolDefs().map(toOpenAITool);
 };
 

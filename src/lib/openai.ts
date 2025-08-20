@@ -2,7 +2,7 @@
 // Follows the same patterns as ollama.ts for consistency
 
 import OpenAI from 'openai';
-import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
+import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 
 export type OpenAIRole = 'system' | 'user' | 'assistant';
 
@@ -29,6 +29,7 @@ export type OpenAIStreamParams = {
   apiKey: string;
   model: string;
   messages: OpenAIMessage[];
+  tools?: ChatCompletionTool[];
   options?: OpenAIChatOptions;
   signal?: AbortSignal;
   onDelta: (text: string) => void;
@@ -48,6 +49,7 @@ export const openaiChatStream = async ({
   apiKey, 
   model, 
   messages, 
+  tools,
   options = {}, 
   signal, 
   onDelta, 
@@ -74,6 +76,7 @@ export const openaiChatStream = async ({
       model,
       messages: openaiMessages,
       stream: true,
+      tools: tools && tools.length > 0 ? tools : undefined,
       temperature: options.temperature,
       max_tokens: options.max_tokens,
       top_p: options.top_p,

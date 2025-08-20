@@ -4,6 +4,7 @@ import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setE
 import { chatStream, OllamaMessage } from '../../lib/ollama';
 import { openaiChatStream, toOpenAIMessages } from '../../lib/openai';
 import { anthropicChatStream, toAnthropicMessages } from '../../lib/anthropic';
+import { listOpenAITools } from '../../tools/providerAdapters/openai';
 // import { listToolDefs } from '../../tools/registry';
 // import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
 import { detectToolCalls } from '../../lib/toolCall';
@@ -82,10 +83,14 @@ export const addMessageListener = {
         const startTime = Date.now();
         const baselinePromise = getSystemMetricsSnapshot();
 
+        // Get available tools for OpenAI
+        const availableTools = listOpenAITools();
+
         await openaiChatStream({
           apiKey: openaiApiKey,
           model: selectedModel,
           messages: openaiHistory,
+          tools: availableTools.length > 0 ? availableTools : undefined,
           options: {
             temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
             max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
