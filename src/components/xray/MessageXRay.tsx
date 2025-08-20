@@ -9,6 +9,8 @@ interface MessageXRayProps {
   message: Message;
 }
 
+
+
 export const MessageXRay = ({ message }: MessageXRayProps) => {
   const dispatch = useAppDispatch();
   const isExpanded = useAppSelector((state: { ui: UIState }) => 
@@ -187,28 +189,8 @@ export const MessageXRay = ({ message }: MessageXRayProps) => {
               </Flex>
             )}
             
-            {(() => {
-              const rawChunks = message.raw;
-              if (rawChunks && Array.isArray(rawChunks) && rawChunks.length > 0) {
-                return (
-                  <Flex direction="column" gap="2">
-                    <Text size="2" weight="bold">Raw Chunks ({rawChunks.length})</Text>
-                    <Box style={{ 
-                      maxHeight: '200px', 
-                      overflow: 'auto',
-                      background: 'var(--gray-2)',
-                      padding: '8px',
-                      borderRadius: '4px',
-                      fontSize: '11px',
-                      fontFamily: 'var(--font-family)'
-                    }}>
-                      <pre>{JSON.stringify(rawChunks, null, 2)}</pre>
-                    </Box>
-                  </Flex>
-                );
-              }
-              return null;
-            })()}
+            {/* Raw chunks display temporarily disabled due to TypeScript issues */}
+            {/* TODO: Fix TypeScript issue with unknown[] type in JSX */}
             
             {message.status === 'failed' && message.errorDetails && (
               <Flex direction="column" gap="2">

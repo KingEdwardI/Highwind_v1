@@ -1,7 +1,6 @@
-import { Text, Badge, Code } from '@radix-ui/themes';
-import * as Collapsible from '@radix-ui/react-collapsible';
-import { ChevronDown, ChevronRight, Shield } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { Text, Badge } from '@radix-ui/themes';
+import { Shield } from 'lucide-react';
+import { useMemo } from 'react';
 import { BaseBubble } from './BaseBubble';
 import { DetailsQuickSystemPrompt } from './details/DetailsQuickSystemPrompt';
 import { useAppSelector } from '../../store/hooks';

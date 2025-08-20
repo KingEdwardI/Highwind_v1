@@ -13,7 +13,7 @@ interface SectionEditSystemPromptProps {
   message: Message;
 }
 
-export const SectionEditSystemPrompt = ({ message }: SectionEditSystemPromptProps) => {
+export const SectionEditSystemPrompt = ({ message: _message }: SectionEditSystemPromptProps) => {
   const dispatch = useAppDispatch();
   const currentConversationId = useAppSelector(state => state.chat.currentConversationId);
   const state = useAppSelector(state => state);

@@ -2,7 +2,7 @@
 
 import type { Conversation, Message } from '../chat/types';
 import type { RootState } from '../index';
-import { sanitizeMessages, CONVERSATIONS_STORAGE_KEY } from './shared';
+import { sanitizeMessages } from './shared';
 import { StorageService, STORAGE_KEYS } from '../../services/storage';
 
 // Remove heavy/transient fields before persisting to localStorage

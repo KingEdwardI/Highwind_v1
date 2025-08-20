@@ -1,5 +1,4 @@
 import { Box, Button, Card, Flex, Text, TextArea, Code, Badge } from "@radix-ui/themes";
-import * as Collapsible from '@radix-ui/react-collapsible';
 import { Edit2, Save, X, ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAppSelector } from "../../store/hooks";

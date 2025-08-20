@@ -237,8 +237,11 @@ const parseXMLToolCalls = (text: string): DetectedToolCall[] => {
 
 /**
  * Parse function call syntax: function_name(args)
+ * Currently unused but kept for future functionality
  */
-const parseFunctionCallSyntax = (text: string): DetectedToolCall[] => {
+// @ts-ignore - Unused function kept for future functionality
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _parseFunctionCallSyntax = (text: string): DetectedToolCall[] => {
   const calls: DetectedToolCall[] = [];
   
   // Match function calls: get_time(), add(1, 2), say("hello")

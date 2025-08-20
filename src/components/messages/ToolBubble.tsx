@@ -1,7 +1,5 @@
-import { Text, Badge, Code, Flex, Box } from '@radix-ui/themes';
-import * as Collapsible from '@radix-ui/react-collapsible';
-import { ChevronDown, ChevronRight, Wrench, Clock, CheckCircle, XCircle, Loader, User, Bot } from 'lucide-react';
-import { useState } from 'react';
+import { Text, Badge, Flex, Box } from '@radix-ui/themes';
+import { Wrench, Clock, CheckCircle, XCircle, Loader, User, Bot } from 'lucide-react';
 import { BaseBubble } from './BaseBubble';
 import { getTool } from '../../tools/registry';
 import { DetailsQuick } from './details';
