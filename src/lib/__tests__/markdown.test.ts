@@ -53,11 +53,11 @@ describe('markdown', () => {
       expect(result).toBe(input);
     });
 
-    it('closes stray lists before paragraphs', () => {
+    it('preserves list formatting correctly', () => {
       const input = '\n- List item\nParagraph text';
       const result = normalizeMarkdown(input);
-      // The function has a bug: it breaks "List item" into "List ite" and "m"
-      expect(result).toBe('\n- List ite\n\nm\nParagraph text');
+      // The function should preserve list items and text exactly as-is
+      expect(result).toBe('\n- List item\nParagraph text');
     });
 
     it('handles multiple transformations together', () => {
@@ -66,12 +66,10 @@ describe('markdown', () => {
 - List item
 Paragraph text`;
       const result = normalizeMarkdown(input);
-      // The function normalizes code fence spacing, has a bug with list parsing, and adds closing fence
+      // The function normalizes code fence spacing and adds closing fence, preserves other content
       expect(result).toBe(`  \`\`\`typescript
     const x = 1;
-- List ite
-
-m
+- List item
 Paragraph text
 \`\`\``);
     });

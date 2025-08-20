@@ -10,22 +10,25 @@ import axios from "axios";
 import { suggestedOllamaToolModels } from "../../tools/providerAdapters/ollama";
 import { OLLAMA_BASE_URL } from "../../lib/config";
 import { isEmptyArray } from "../../lib/ramda-utils";
+import { bumpModelFrecency, getFrecentTop } from "./modelFrecency";
 
 export type ModelItem = { name: string; provider: "OpenAI" | "Ollama" };
 
 interface ModelSelectorProps {
   onSelectionChange?: (value: string) => void;
+  buttonStyle?: React.CSSProperties;
 }
 
 const mono = 'Fira Code, SF Mono, Monaco, Cascadia Code, Roboto Mono, monospace';
 
-export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
+export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
   const dispatch = useAppDispatch();
   const { ollamaModels, isLoading } = useAppSelector((s) => s.models);
   const ollamaError = useAppSelector((s) => s.models.error);
-  const { selectedModel, messages } = useAppSelector((s) => s.chat);
+  const chat = useAppSelector((s) => s.chat);
+  const { selectedModel, messages } = chat;
 
   // Find the last message with a model field in the current conversation
   const getLastActiveMessageModel = useMemo(() => {
@@ -84,6 +87,7 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
   const handlePick = (item: ModelItem) => {
     setSelected(item);
     dispatch(setSelectedModel(item.name));
+    bumpModelFrecency(item.name);
     setIsOpen(false);
     onSelectionChange?.(item.name);
   };
@@ -94,6 +98,16 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
   );
 
   const knownOllamaSet = new Set(ollama.map(m => m.name));
+
+  // Frecency top picks across all models (OpenAI + Ollama) from localStorage
+  const frecentTopItems: ModelItem[] = useMemo(() => {
+    const candidateNames = Array.from(new Set([
+      ...openai.map(m => m.name),
+      ...ollama.map(m => m.name),
+    ]));
+    const top = getFrecentTop(candidateNames, 4);
+    return top.map((name) => ({ name, provider: getModelProvider(name) }));
+  }, [openai, ollama, getModelProvider, isOpen]);
 
   const pullModel = async (model: string) => {
     try {
@@ -107,7 +121,7 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
   return (
     <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenu.Trigger>
-        <Button variant="outline" size="2" style={{ fontFamily: mono }}>
+        <Button variant="outline" size="2" style={{ fontFamily: mono, ...(buttonStyle || {}) }}>
           <Cpu size={18} />
           <Text size="2">
             {selected?.name || "Select Model"}
@@ -117,6 +131,25 @@ export const ModelSelector = ({ onSelectionChange }: ModelSelectorProps) => {
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Content align="start" style={{ minWidth: 220 }}>
+        {/* Frecency Pinned */}
+        {frecentTopItems.length > 0 && (
+          <>
+            <DropdownMenu.Label>Frecent</DropdownMenu.Label>
+            {frecentTopItems.map((item) => (
+              <DropdownMenu.Item
+                key={`frecent-${item.name}`}
+                onSelect={() => handlePick(item)}
+                style={{
+                  fontFamily: mono,
+                  backgroundColor: selected?.name === item.name ? "var(--accent-3)" : undefined,
+                }}
+              >
+                <Text size="2">{item.name}</Text>
+              </DropdownMenu.Item>
+            ))}
+            <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
+          </>
+        )}
         {/* Show error if there are issues */}
         {ollamaError && (
           <Box p="2">

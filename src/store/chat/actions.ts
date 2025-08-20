@@ -262,6 +262,26 @@ export const conversationActions = {
     }
   },
 
+  attachAeonToConversation: (state: ChatState, action: PayloadAction<{ conversationId: string; aeonId: string }>) => {
+    const { conversationId, aeonId } = action.payload;
+    const conversation = state.conversations[conversationId];
+    if (conversation) {
+      state.conversations[conversationId] = {
+        ...conversation,
+        aeonId,
+        aeonModified: false,
+      };
+    }
+  },
+
+  markConversationAeonModified: (state: ChatState, action: PayloadAction<string>) => {
+    const id = action.payload;
+    const conversation = state.conversations[id];
+    if (conversation) {
+      state.conversations[id] = { ...conversation, aeonModified: true };
+    }
+  },
+
   newConversation: (state: ChatState) => {
     const now = new Date().toISOString();
     const conversationId = Date.now().toString();

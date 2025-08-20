@@ -10,6 +10,7 @@ import { StreamingCaret } from "./StreamingCaret";
 import { Message } from "../../store/chatSlice";
 import { MessageMeta } from "./MessageMeta";
 import { ToolCallBubble } from "./ToolCallBubble";
+import { SystemPromptBubble } from "./SystemPromptBubble";
 import { getTool } from "../../tools/registry";
 
 const EmptyState = () => (
@@ -96,6 +97,8 @@ const MessagesView = () => {
 
                 {msg.kind === 'tool' ? (
                   <ToolCallBubbleWrapper message={msg} />
+                ) : msg.kind === 'system' ? (
+                  <SystemPromptBubble content={msg.text} />
                 ) : (
                   <MessageBubble variant={getVariantFromMessage(msg)} status={msg.status}>
                     {(!msg.isUser && msg.status === 'failed') && (

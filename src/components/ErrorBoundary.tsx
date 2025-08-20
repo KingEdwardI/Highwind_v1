@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Button, Card, Code, Flex, Heading, Text } from "@radix-ui/themes";
+import { Box, Button, Card, Code, Flex, Text } from "@radix-ui/themes";
 import { Copy, RotateCw, RefreshCw, Trash2 } from "lucide-react";
 
 type ErrorBoundaryState = { hasError: boolean; error?: unknown };
@@ -66,8 +66,8 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Erro
     return (
       <Box style={{ minHeight: "100vh" }}>
         <Flex align="center" justify="center" style={{ minHeight: "100vh", padding: 24 }}>
-          <Card size="4" style={{ width: "min(860px, 100vw)" }}>
-            <Box p="5" style={{ padding: "16px" , backgroundColor: "#1F1F1F"}}>
+          <Card size="4" style={{ width: "min(860px, 100vw)", borderRadius: "16px" }}>
+            <Box p="5" style={{ padding: "16px" , backgroundColor: "#1F1F1F", borderRadius: "16px"}}>
               <Flex direction="column" gap="5">
                 <Text style={{ fontSize: "1.25rem", fontWeight: 600, paddingLeft:"16px", borderBottom: "1px solid var(--gray-a4)", paddingBottom: 8 }}>Something went wrong</Text>
 
@@ -85,19 +85,19 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Erro
                 </Box>
 
                 <Flex align="center" justify="end" gap="3" wrap="wrap" style={{ paddingTop: 4 }}>
-                  <Button size="2" highContrast onClick={this.handleCopyDetails} style={{ margin: "16px", padding: "8px", backgroundColor: "#799D6A", borderRadius: "4px" }}>
+                  <Button size="2" color="green" onClick={this.handleCopyDetails} style={{ margin: "16px", padding: "8px", borderRadius: "4px" }}>
                     <Copy size={14} style={{ marginRight: 8 }} />
                     Copy details
                   </Button>
-                  <Button size="2" highContrast onClick={this.handleClearLocalAndRetry}style={{ margin: "16px", padding: "8px", backgroundColor: "#799D6A", borderRadius: "4px" }}>
+                  <Button size="2" color="green" onClick={this.handleClearLocalAndRetry}style={{ margin: "16px", padding: "8px", borderRadius: "4px" }}>
                     <Trash2 size={14} style={{ marginRight: 8 }} />
                     Clear local data & retry
                   </Button>
-                  <Button size="2" highContrast onClick={this.handleRetry}style={{ margin: "16px", padding: "8px", backgroundColor: "#799D6A", borderRadius: "4px" }}>
+                  <Button size="2" color="green" onClick={this.handleRetry}style={{ margin: "16px", padding: "8px", borderRadius: "4px" }}>
                     <RotateCw size={14} style={{ marginRight: 8 }} />
                     Try again
                   </Button>
-                  <Button size="2" variant="solid" color="gray" highContrast onClick={() => window.location.reload()}style={{ margin: "16px", padding: "8px", backgroundColor: "#799D6A", borderRadius: "4px" }}>
+                  <Button size="2" variant="solid" color="green" onClick={() => window.location.reload()}style={{ margin: "16px", padding: "8px", borderRadius: "4px" }}>
                     <RefreshCw size={14} style={{ marginRight: 8 }} />
                     Reload
                   </Button>

@@ -10,6 +10,7 @@ export interface AppSettings {
     theme: 'dark' | 'light' | 'auto';
     sidebarExpanded?: boolean; // persisted UI state
     sidebarWidth?: number; // persisted sidebar width
+    aeonsExpanded?: boolean; // persisted UI state for aeons list
   };
   
   // API Credentials
@@ -40,6 +41,7 @@ const defaultSettings: AppSettings = {
     theme: 'dark',
     sidebarExpanded: false,
     sidebarWidth: 240,
+    aeonsExpanded: false,
   },
   credentials: {
     openaiApiKey: '',

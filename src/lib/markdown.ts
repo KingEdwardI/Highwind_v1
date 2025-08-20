@@ -24,8 +24,8 @@ export const normalizeMarkdown = (raw: string): string => {
     text += '\n```';
   }
 
-  // Close stray lists missing trailing newline before paragraphs
-  text = text.replace(/(\n[-*] .+)(\S)/g, '$1\n\n$2');
+  // Note: Removed problematic list formatting regex that was breaking question marks
+  // and adding unwanted newlines. Markdown renderers handle list spacing naturally.
 
   return text;
 };

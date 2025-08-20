@@ -22,6 +22,8 @@ export interface Conversation {
   lastActivity: string;
   totalTokens: number;
   selectedModel: string;
+  aeonId?: string;
+  aeonModified?: boolean;
 }
 
 export interface ChatState {

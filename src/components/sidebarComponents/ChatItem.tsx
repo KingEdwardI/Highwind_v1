@@ -10,7 +10,7 @@ import { HoldToDelete } from "./HoldToDelete";
 const ROW_HEIGHT_PX = 36; // approximate row height for chat items
 
 interface ChatItemProps {
-  conversation: { id: string; title: string };
+  conversation: { id: string; title: string; aeonModified?: boolean };
   isActive: boolean;
   onSwitch: () => void;
 }
@@ -88,7 +88,7 @@ export const ChatItem = ({ conversation, isActive, onSwitch }: ChatItemProps) =>
         }
       }}
     >
-      <Box style={{ minWidth: 0, flex: 1, paddingRight: 8 }}>
+      <Box style={{ minWidth: 0, flex: 1, paddingRight: 8, position: 'relative' }}>
         {isEditing ? (
           <TextField.Root
             ref={inputRef}
@@ -110,6 +110,21 @@ export const ChatItem = ({ conversation, isActive, onSwitch }: ChatItemProps) =>
           >
             {conversation.title}
           </Text>
+        )}
+        {(!isEditing && conversation.aeonModified) && (
+          <span
+            title="Modified from Aeon"
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: 6,
+              height: 6,
+              borderRadius: 999,
+              background: 'var(--yellow-9)'
+            }}
+          />
         )}
       </Box>
       

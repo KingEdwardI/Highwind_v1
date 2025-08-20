@@ -13,8 +13,10 @@ export type MessageBubbleProps = {
 const getBubbleStyles = (variant: BubbleVariant): CSSProperties => {
   const base: CSSProperties = {
     maxWidth: "85%",
-    padding: "12px 16px",
+    padding: "16px 20px 16px 24px", // top right bottom left - extra left padding for lists
     borderRadius: "12px",
+    lineHeight: 1.5,
+    fontSize: "14px",
   };
 
   switch (variant) {

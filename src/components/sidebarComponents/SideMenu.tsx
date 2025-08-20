@@ -9,6 +9,10 @@ import { updateAppearance } from "../../store/settingsSlice";
 import { ChatItem } from "./ChatItem";
 import { useResizeHandle } from "./ResizeHandle";
 import { hasItems } from "../../lib/ramda-utils";
+// Note: remove unused alias of useMemo (leftover from experimentation)
+import { selectAeon, createAeon } from "../../store/aeonsSlice";
+import { setView } from "../../store/uiSlice";
+import { AeonItem } from "./AeonItem";
 
 const ROW_HEIGHT_PX = 36; // approximate row height for chat items
 const MAX_VISIBLE_ROWS = 7;
@@ -19,6 +23,7 @@ export const SideMenu = () => {
 
   const { settings } = useAppSelector((s) => s.settings);
   const expanded = settings.appearance.sidebarExpanded ?? false;
+  const aeonsExpanded = settings.appearance.aeonsExpanded ?? false;
   const sidebarWidth = settings.appearance.sidebarWidth ?? 240;
 
   const { onResizeStart } = useResizeHandle({ sidebarWidth });
@@ -125,6 +130,54 @@ export const SideMenu = () => {
           )
         )}
       </Box>
+
+      {/* Aeons group container */}
+      <Box style={{ 
+        border: "1px solid var(--gray-6)", 
+        borderRadius: 8, 
+        overflow: "hidden", 
+        backgroundColor: "var(--gray-3)", 
+        marginBottom: 8
+      }}>
+        {/* Header row */}
+        <Flex align="center" justify="between" style={{ padding: "6px 8px" }}>
+          <Flex align="center" gap="2">
+            <Text size="3" weight="bold">Aeons</Text>
+            <Button
+              variant="ghost"
+              size="1"
+              onClick={() => {
+                dispatch(createAeon(undefined));
+                dispatch(setView('aeon'));
+              }}
+              title="New aeon"
+              style={{ 
+                padding: 4, 
+                marginLeft: 8,
+                border: "1px solid var(--gray-5)",
+                borderRadius: 4
+              }}
+            >
+              <Plus size={14} />
+            </Button>
+          </Flex>
+          <Button
+            variant="ghost"
+            size="1"
+            onClick={() => dispatch(updateAppearance({ aeonsExpanded: !aeonsExpanded }))}
+            aria-label={aeonsExpanded ? "Collapse aeons" : "Expand aeons"}
+            title={aeonsExpanded ? "Collapse" : "Expand"}
+            style={{ padding: 6 }}
+          >
+            <ChevronRight size={16} style={{ transform: aeonsExpanded ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 120ms ease" }} />
+          </Button>
+        </Flex>
+
+        {/* Aeons list */}
+        {aeonsExpanded && (
+          <AeonsList />
+        )}
+      </Box>
       
       {/* Right edge resizer gutter */}
       <Box
@@ -140,6 +193,40 @@ export const SideMenu = () => {
         }}
         title="Drag to resize"
       />
+    </Box>
+  );
+};
+
+const AeonsList = () => {
+  const dispatch = useAppDispatch();
+  const aeons = useAppSelector((s) => s.aeons.aeons);
+  const selected = useAppSelector((s) => s.aeons.selectedAeonId);
+  const items = Object.values(aeons).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  const hasAeons = items.length > 0;
+  const maxHeight = 36 * 7;
+  if (!hasAeons) {
+    return (
+      <Box style={{ borderTop: "1px solid var(--gray-6)", backgroundColor: "var(--gray-2)" }}>
+        <Flex direction="column" align="center" justify="center" style={{ gap: 8, padding: 10 }}>
+          <Text size="2" color="gray">No aeons yet</Text>
+        </Flex>
+      </Box>
+    );
+  }
+  return (
+    <Box style={{ borderTop: "1px solid var(--gray-6)", backgroundColor: "var(--gray-2)" }}>
+      <ScrollArea type="scroll" scrollbars="vertical" style={{ maxHeight, padding: "4px" }}>
+        <Flex direction="column" gap="1" width="calc(100% - 8px)">
+          {items.map((a) => (
+            <AeonItem
+              key={a.id}
+              aeon={a}
+              isActive={a.id === selected}
+              onSelect={() => { dispatch(selectAeon(a.id)); dispatch(setView('aeon')); }}
+            />
+          ))}
+        </Flex>
+      </ScrollArea>
     </Box>
   );
 };

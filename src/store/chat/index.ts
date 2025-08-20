@@ -36,6 +36,8 @@ export const {
   loadConversations,
   deleteConversation,
   renameConversation,
+  attachAeonToConversation,
+  markConversationAeonModified,
   setMessageError,
   setMessageErrorDetails,
   insertSystemMessage,

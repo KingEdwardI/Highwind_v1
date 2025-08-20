@@ -5,6 +5,7 @@ import { addMessage, updateMessageStatus, updateMessageMetrics, appendToMessageT
 import { addMessageListener, cancelResponseListener } from './messageListeners';
 import { createConversationListener, newConversationListener } from './conversationListeners';
 import { persistConversations, loadConversationsFromStorage } from './persistenceListeners';
+import { startChatFromAeonListener, aeonsPersistenceListeners, markAeonModifiedListeners } from './aeonsListeners';
 
 export const chatListenerMiddleware = createListenerMiddleware();
 
@@ -88,6 +89,11 @@ chatListenerMiddleware.startListening({
   actionCreator: devRemoveMessage,
   effect: persistConversations,
 });
+
+// Aeons-related listeners
+chatListenerMiddleware.startListening(startChatFromAeonListener);
+aeonsPersistenceListeners(chatListenerMiddleware);
+markAeonModifiedListeners(chatListenerMiddleware);
 
 // Load conversations from localStorage on app start
 export const loadPersistedConversations = loadConversationsFromStorage;

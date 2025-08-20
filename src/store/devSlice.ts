@@ -38,7 +38,7 @@ export interface DevState {
   askedPermissions: Record<string, Record<string, boolean>>; // conversationId -> toolName -> asked
 }
 
-const createDefaultProfile = (): DevProfile => ({
+export const createDefaultProfile = (): DevProfile => ({
   enabledTools: {},                                  // empty = all enabled by default
   permissions: {},                                   // empty = use defaults.permission
   defaults: {

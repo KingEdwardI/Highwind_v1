@@ -9,6 +9,9 @@ import { toolSlice } from './toolSlice.ts';
 import { toolListenerMiddleware } from './toolListeners.ts';
 import { devSlice } from './devSlice.ts';
 import { registerBuiltinTools } from '../tools/registerBuiltins';
+import { aeonsSlice } from './aeonsSlice.ts';
+import { uiSlice } from './uiSlice.ts';
+import { loadAeonsFromStorage } from './listeners/aeonsListeners.ts';
 
 export const store = configureStore({
   reducer: {
@@ -17,6 +20,8 @@ export const store = configureStore({
     settings: settingsSlice.reducer,
     tools: toolSlice.reducer,
     dev: devSlice.reducer,
+    aeons: aeonsSlice.reducer,
+    ui: uiSlice.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
@@ -44,6 +49,12 @@ const persistedConversations = loadPersistedConversations();
 if (Object.keys(persistedConversations).length > 0) {
   store.dispatch(loadConversations(persistedConversations));
   console.log('Loaded persisted conversations:', Object.keys(persistedConversations).length);
+}
+
+// Load persisted aeons
+const persistedAeons = loadAeonsFromStorage();
+if (Object.keys(persistedAeons).length > 0) {
+  store.dispatch(aeonsSlice.actions.loadAeons(persistedAeons));
 }
 
 // Debug logging to check if store is working

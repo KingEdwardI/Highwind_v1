@@ -8,6 +8,7 @@ import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
 import { MessagesView } from "./components/messages/MessagesView";
 import { ChatInput } from "./components/ChatInput";
+import { AeonEditor } from "./components/aeonEditor";
 import PermissionDialog from "./components/PermissionDialog";
 import { store } from "./store";
 import { createThemeCSS } from "./theme";
@@ -78,6 +79,8 @@ function AppContent() {
     throw new Error('Intentional crash via Ctrl+Shift+F7');
   }
 
+  const view = useAppSelector(s => s.ui.view);
+
   return (
     <Theme appearance="dark" scaling="90%" accentColor="green" grayColor="slate">
       			{/* <ThemePanel /> */}
@@ -113,8 +116,17 @@ function AppContent() {
             minWidth: 0,
           }}
         >
-          <MessagesView />
-          <ChatInput />
+          {view === 'chat' ? (
+            <>
+              <MessagesView />
+              <ChatInput />
+            </>
+          ) : (
+            <>
+              <AeonEditor />
+              {/* no chat input in aeon view */}
+            </>
+          )}
         </Box>
 
         <Box style={{ gridArea: 'status', minWidth: 0 }}>
