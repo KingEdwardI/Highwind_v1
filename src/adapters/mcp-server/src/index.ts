@@ -24,7 +24,7 @@ export class McpServer {
     
     if (config.permissions) {
       this.permissions = new PermissionManager(
-        process.env.MCP_PERMISSIONS_PATH || './permissions.json',
+        'mcp-permissions', // localStorage key instead of file path
         this.logger,
         config.permissions.check
       );

@@ -1,7 +1,29 @@
-import { readFile, writeFile, mkdir } from 'fs/promises';
-import { dirname } from 'path';
 import type { PermissionRequest, PermissionDecision } from './types';
 import type { Logger } from './logger';
+
+// Browser/Node.js compatibility layer
+const isBrowser = typeof globalThis !== 'undefined' && 
+                  'localStorage' in globalThis && 
+                  (globalThis as any).localStorage !== null;
+
+const storage = {
+  getItem: (key: string): string | null => {
+    if (isBrowser) {
+      return (globalThis as any).localStorage.getItem(key);
+    }
+    // In Node.js environment, we'll use in-memory storage for now
+    // TODO: Implement file-based storage for Node.js if needed
+    return null;
+  },
+  
+  setItem: (key: string, value: string): void => {
+    if (isBrowser) {
+      (globalThis as any).localStorage.setItem(key, value);
+    }
+    // In Node.js environment, we'll use in-memory storage for now
+    // TODO: Implement file-based storage for Node.js if needed
+  },
+};
 
 interface StoredPermission {
   toolName: string;
@@ -12,36 +34,36 @@ interface StoredPermission {
 
 export class PermissionManager {
   private cache = new Map<string, PermissionDecision>();
-  private storePath: string;
+  private storageKey: string;
   private logger: Logger;
   private onRequest?: (req: PermissionRequest) => Promise<PermissionDecision>;
 
   constructor(
-    storePath: string,
+    storageKey: string,
     logger: Logger,
     onRequest?: (req: PermissionRequest) => Promise<PermissionDecision>
   ) {
-    this.storePath = storePath;
+    this.storageKey = storageKey;
     this.logger = logger;
     this.onRequest = onRequest;
   }
 
   async init(): Promise<void> {
     try {
-      const data = await readFile(this.storePath, 'utf-8');
-      const permissions: StoredPermission[] = JSON.parse(data);
-      
-      // Load into cache
-      for (const perm of permissions) {
-        const key = this.getCacheKey(perm.toolName, perm.scopes);
-        this.cache.set(key, { allow: perm.decision === 'allow' });
+      const data = storage.getItem(this.storageKey);
+      if (data) {
+        const permissions: StoredPermission[] = JSON.parse(data);
+        
+        // Load into cache
+        for (const perm of permissions) {
+          const key = this.getCacheKey(perm.toolName, perm.scopes);
+          this.cache.set(key, { allow: perm.decision === 'allow' });
+        }
+        
+        this.logger.info(`Loaded ${permissions.length} permission decisions`);
       }
-      
-      this.logger.info(`Loaded ${permissions.length} permission decisions`);
     } catch (error) {
-      if ((error as any).code !== 'ENOENT') {
-        this.logger.warn('Failed to load permissions', { error });
-      }
+      this.logger.warn('Failed to load permissions', { error });
     }
   }
 
@@ -82,16 +104,15 @@ export class PermissionManager {
 
   private async store(toolName: string, scopes: string[], allow: boolean): Promise<void> {
     try {
-      // Ensure directory exists
-      await mkdir(dirname(this.storePath), { recursive: true });
-
-      // Load existing
+      // Load existing permissions
       let permissions: StoredPermission[] = [];
       try {
-        const data = await readFile(this.storePath, 'utf-8');
-        permissions = JSON.parse(data);
+        const data = storage.getItem(this.storageKey);
+        if (data) {
+          permissions = JSON.parse(data);
+        }
       } catch (error) {
-        // File doesn't exist yet
+        // No existing data
       }
 
       // Add new permission
@@ -102,8 +123,8 @@ export class PermissionManager {
         createdAt: new Date().toISOString(),
       });
 
-      // Save
-      await writeFile(this.storePath, JSON.stringify(permissions, null, 2));
+      // Save permissions
+      storage.setItem(this.storageKey, JSON.stringify(permissions, null, 2));
     } catch (error) {
       this.logger.error('Failed to store permission decision', { error });
     }
