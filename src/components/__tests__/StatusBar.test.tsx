@@ -6,19 +6,14 @@ import { StatusBar } from '../StatusBar';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { chatSlice } from '../../store/chatSlice';
-
-// Mock the SettingsModal component
-vi.mock('../SettingsModal', () => ({
-  SettingsModal: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => (
-    isOpen ? <div data-testid="settings-modal">Settings Modal</div> : null
-  ),
-}));
+import { uiSlice } from '../../store/uiSlice';
 
 // Create a mock store for testing
 const createMockStore = (initialState: any) => {
   return configureStore({
     reducer: {
       chat: chatSlice.reducer,
+      ui: uiSlice.reducer,
     },
     preloadedState: initialState,
   });
@@ -41,6 +36,21 @@ describe('StatusBar', () => {
       totalTokens: 0,
       messages: [],
     },
+    ui: {
+      view: 'chat' as const,
+      xrayMode: {
+        enabled: false,
+        expandedMessages: [],
+        showSystemPrompt: false,
+        showStreamingChunks: false,
+        showStateInspector: false,
+        filters: {
+          showChunks: true,
+          showPermissions: true,
+          showTimings: true,
+        },
+      },
+    },
   };
 
   describe('rendering', () => {
@@ -55,20 +65,11 @@ describe('StatusBar', () => {
       expect(screen.getByText('tokens')).toBeInTheDocument();
     });
 
-    it('renders settings button', () => {
+    it('renders without settings button', () => {
       renderWithProvider(<StatusBar />, mockInitialState);
       
-      expect(screen.getByRole('button')).toBeInTheDocument();
-      expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
-    });
-
-    it('shows settings modal when settings button is clicked', async () => {
-      renderWithProvider(<StatusBar />, mockInitialState);
-      
-      const settingsButton = screen.getByRole('button');
-      await user.click(settingsButton);
-      
-      expect(screen.getByTestId('settings-modal')).toBeInTheDocument();
+      // Should not have any buttons (settings button moved to sidebar)
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
   });
 
@@ -84,6 +85,7 @@ describe('StatusBar', () => {
             { isUser: false, tokens: 200, responseTime: 1000 }, // 200 tok/s
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithMessages);
@@ -105,6 +107,7 @@ describe('StatusBar', () => {
             { isUser: false, responseTime: 3000 },
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithMessages);
@@ -125,6 +128,7 @@ describe('StatusBar', () => {
             { isUser: true },
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithMessages);
@@ -139,6 +143,7 @@ describe('StatusBar', () => {
           totalTokens: 0,
           messages: [],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, emptyState);
@@ -158,6 +163,7 @@ describe('StatusBar', () => {
             { isUser: false, tokens: 200, responseTime: 1000 },
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithIncompleteMessages);
@@ -174,6 +180,7 @@ describe('StatusBar', () => {
             { isUser: false, tokens: 100, responseTime: 0 },
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithZeroTime);
@@ -196,6 +203,7 @@ describe('StatusBar', () => {
           totalTokens: 5000,
           messages: [],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithTokens);
@@ -211,6 +219,7 @@ describe('StatusBar', () => {
             { isUser: false, tokens: 100, responseTime: 1000 }, // 100 tok/s
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithThroughput);
@@ -227,6 +236,7 @@ describe('StatusBar', () => {
             { isUser: false, responseTime: 1500 },
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithLatency);
@@ -244,6 +254,7 @@ describe('StatusBar', () => {
             { isUser: true },
           ],
         },
+        ui: mockInitialState.ui,
       };
 
       renderWithProvider(<StatusBar />, stateWithRequests);

@@ -3,14 +3,14 @@ import { ChevronDown, Cpu, Brain } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { updateAeon } from '../../store/aeonsSlice';
-import { requestOllamaModels, requestOpenAIModels, groupOllamaModels, groupOpenAIModels } from "../../store/modelsSlice";
+import { requestOllamaModels, requestOpenAIModels, requestAnthropicModels, groupOllamaModels, groupOpenAIModels, groupAnthropicModels } from "../../store/modelsSlice";
 import axios from "axios";
 import { suggestedOllamaToolModels } from "../../tools/providerAdapters/ollama";
 import { OLLAMA_BASE_URL } from "../../lib/config";
 import { isEmptyArray, isReasoningModel } from "../../lib/ramda-utils";
 import { bumpModelFrecency, getFrecentTop } from "../headerComponents/modelFrecency";
 
-type ModelItem = { name: string; provider: "OpenAI" | "Ollama" };
+type ModelItem = { name: string; provider: "OpenAI" | "Anthropic" | "Ollama" };
 
 const mono = 'Fira Code, SF Mono, Monaco, Cascadia Code, Roboto Mono, monospace';
 
@@ -19,7 +19,7 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
   
   const dispatch = useAppDispatch();
   const aeon = useAppSelector((s) => s.aeons.aeons[aeonId]);
-  const { ollamaModels, openaiModels, ollamaCapabilities, isLoading } = useAppSelector((s) => s.models);
+  const { ollamaModels, openaiModels, anthropicModels, ollamaCapabilities, isLoading } = useAppSelector((s) => s.models);
   const ollamaError = useAppSelector((s) => s.models.error);
   
   if (!aeon) return null;
@@ -27,6 +27,7 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
   useEffect(() => {
     dispatch(requestOllamaModels());
     dispatch(requestOpenAIModels());
+    dispatch(requestAnthropicModels());
   }, [dispatch]);
 
   // Group OpenAI models by family, combining static and dynamic
@@ -43,6 +44,27 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
     );
   }, [openaiGroups]);
 
+  // Group Anthropic models by family, combining static and dynamic
+  const anthropicGroups = useMemo(() => {
+    const staticModels = [
+      'claude-3-5-sonnet-20241022',
+      'claude-3-5-sonnet-20240620', 
+      'claude-3-5-haiku-20241022',
+      'claude-3-opus-20240229',
+      'claude-3-sonnet-20240229',
+      'claude-3-haiku-20240307'
+    ];
+    const allAnthropicModels = [...staticModels, ...(anthropicModels || [])];
+    const uniqueModels = Array.from(new Set(allAnthropicModels));
+    return groupAnthropicModels(uniqueModels);
+  }, [anthropicModels]);
+  
+  const anthropicCombined: ModelItem[] = useMemo(() => {
+    return anthropicGroups.flatMap(group => 
+      group.models.map(name => ({ name, provider: "Anthropic" as const }))
+    );
+  }, [anthropicGroups]);
+
   const ollamaGroups = useMemo(() => {
     if (!ollamaModels || isEmptyArray(ollamaModels)) {
       return [{ name: "Llama", models: ["llama2"] }];
@@ -52,10 +74,13 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
 
   const getModelProvider = useMemo(() => {
     const openaiModelNames = openaiCombined.map(m => m.name);
-    return (modelName: string): "OpenAI" | "Ollama" => {
-      return openaiModelNames.includes(modelName) ? "OpenAI" : "Ollama";
+    const anthropicModelNames = anthropicCombined.map(m => m.name);
+    return (modelName: string): "OpenAI" | "Anthropic" | "Ollama" => {
+      if (openaiModelNames.includes(modelName)) return "OpenAI";
+      if (anthropicModelNames.includes(modelName)) return "Anthropic";
+      return "Ollama";
     };
-  }, [openaiCombined]);
+  }, [openaiCombined, anthropicCombined]);
 
   const selectedModelItem = useMemo((): ModelItem => {
     const modelName = aeon.model;
@@ -80,6 +105,7 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
   };
 
   const openai = openaiCombined;
+  const anthropic = anthropicCombined;
   const ollama = ollamaGroups.flatMap(group => 
     group.models.map(name => ({ name, provider: "Ollama" as const }))
   );
@@ -90,6 +116,7 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
   const frecentTopItems: ModelItem[] = useMemo(() => {
     const candidateNames = Array.from(new Set([
       ...openai.map(m => m.name),
+      ...anthropic.map(m => m.name),
       ...ollama.map(m => m.name),
     ]));
     // First try aeon-specific frecency
@@ -100,7 +127,7 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
     // Fall back to suggested models from the aeon if no frecency data
     const suggested = (aeon.suggestedModels || []).slice(0, 4);
     return suggested.map((model) => ({ name: model.modelName, provider: getModelProvider(model.modelName) }));
-  }, [openai, ollama, getModelProvider, aeonId, aeon.suggestedModels, isOpen]);
+  }, [openai, anthropic, ollama, getModelProvider, aeonId, aeon.suggestedModels, isOpen]);
 
   const pullModel = async (model: string) => {
     try {
@@ -173,6 +200,46 @@ export const AeonModelSelector = ({ aeonId }: { aeonId: string }) => {
               <DropdownMenu.SubContent>
                 {group.models.map((modelName) => {
                   const item = { name: modelName, provider: "OpenAI" as const };
+                  return (
+                    <DropdownMenu.Item
+                      key={modelName}
+                      onSelect={() => handlePick(item)}
+                      style={{
+                        fontFamily: mono,
+                        backgroundColor: selected?.name === modelName ? "var(--accent-3)" : undefined,
+                      }}
+                    >
+                      <Text size="2">{modelName}</Text>
+                      {isReasoningModel(modelName, ollamaCapabilities) && (
+                        <Brain size={14} style={{ marginLeft: 'auto', color: 'var(--blue-9)' }} />
+                      )}
+                    </DropdownMenu.Item>
+                  );
+                })}
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          );
+        })}
+
+        <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
+
+        {/* Anthropic Models */}
+        <DropdownMenu.Label>Anthropic</DropdownMenu.Label>
+        {anthropicGroups.map((group) => {
+          const hasSelectedModel = group.models.includes(selected?.name || '');
+          return (
+            <DropdownMenu.Sub key={group.name}>
+              <DropdownMenu.SubTrigger
+                style={{
+                  backgroundColor: hasSelectedModel ? "var(--accent-3)" : undefined,
+                  fontWeight: hasSelectedModel ? "500" : undefined,
+                }}
+              >
+                <Text size="2">{group.name}</Text>
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent>
+                {group.models.map((modelName) => {
+                  const item = { name: modelName, provider: "Anthropic" as const };
                   return (
                     <DropdownMenu.Item
                       key={modelName}

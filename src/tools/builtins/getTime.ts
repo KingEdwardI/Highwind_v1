@@ -30,6 +30,9 @@ export const getTimeTool: ToolDefinition<Args, { iso: string; formatted: string 
   autoContinue: 'never',
   argsSchema,
   resultSchema,
+  // MCP server fields
+  scopes: ['time:read'],
+  sideEffects: false,
   execute: async (args, ctx) => {
     const now = ctx.now();
     const iso = now.toISOString();

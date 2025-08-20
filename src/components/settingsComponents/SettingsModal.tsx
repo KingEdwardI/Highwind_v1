@@ -20,6 +20,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
   // Local form state
   const [localSettings, setLocalSettings] = useState({
     openaiApiKey: settings.credentials.openaiApiKey,
+    anthropicApiKey: settings.credentials.anthropicApiKey,
     autoScroll: settings.appearance.autoScroll,
     showTimestamps: settings.appearance.showTimestamps,
     maxTokens: settings.chat.maxTokens,
@@ -31,7 +32,10 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
   const handleSave = () => {
     // Update all settings at once
-    dispatch(updateCredentials({ openaiApiKey: localSettings.openaiApiKey }));
+    dispatch(updateCredentials({ 
+      openaiApiKey: localSettings.openaiApiKey,
+      anthropicApiKey: localSettings.anthropicApiKey 
+    }));
     dispatch(updateAppearance({ 
       autoScroll: localSettings.autoScroll,
       showTimestamps: localSettings.showTimestamps 
@@ -52,6 +56,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     // Reset local state to saved values
     setLocalSettings({
       openaiApiKey: settings.credentials.openaiApiKey,
+      anthropicApiKey: settings.credentials.anthropicApiKey,
       autoScroll: settings.appearance.autoScroll,
       showTimestamps: settings.appearance.showTimestamps,
       maxTokens: settings.chat.maxTokens,
@@ -65,6 +70,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
 
   const hasChanges = 
     localSettings.openaiApiKey !== settings.credentials.openaiApiKey ||
+    localSettings.anthropicApiKey !== settings.credentials.anthropicApiKey ||
     localSettings.autoScroll !== settings.appearance.autoScroll ||
     localSettings.showTimestamps !== settings.appearance.showTimestamps ||
     localSettings.maxTokens !== settings.chat.maxTokens ||
@@ -89,6 +95,8 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
         <CredentialsSection
           openaiApiKey={localSettings.openaiApiKey}
           onOpenaiApiKeyChange={(value) => setLocalSettings(prev => ({ ...prev, openaiApiKey: value }))}
+          anthropicApiKey={localSettings.anthropicApiKey}
+          onAnthropicApiKeyChange={(value) => setLocalSettings(prev => ({ ...prev, anthropicApiKey: value }))}
         />
 
         <Separator style={{ margin: '20px 0' }} />

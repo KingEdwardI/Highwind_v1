@@ -1,0 +1,10 @@
+[
+  {
+    "toolName": "get_time",
+    "scopes": [
+      "time:read"
+    ],
+    "decision": "allow",
+    "createdAt": "2025-08-20T17:42:16.844Z"
+  }
+]

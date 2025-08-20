@@ -1,6 +1,6 @@
 // Main chat input wrapper component
 
-import { Box, Flex, TextArea, Button } from "@radix-ui/themes";
+import { Box, Flex, TextArea, Button, Tooltip } from "@radix-ui/themes";
 import { Send } from "lucide-react";
 import { useState } from "react";
 import { useAppSelector } from "../../store/hooks";
@@ -8,7 +8,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { CommandMenu, useCommandItems } from "../CommandMenu";
 import { CommandInspector } from "../CommandInspector";
 import { useMessageHandler } from "./MessageHandler";
-import { hasItems, isOpenAIModel } from "../../lib/ramda-utils";
+import { hasItems, isOpenAIModel, isAnthropicModel } from "../../lib/ramda-utils";
 
 export const ChatInput = () => {
   const [message, setMessage] = useState("");
@@ -18,21 +18,40 @@ export const ChatInput = () => {
   
   const { selectedModel, isLoading, activeAbortId } = useAppSelector((state) => state.chat);
   const { ollamaModels } = useAppSelector((state) => state.models);
-  const { openaiApiKey } = useAppSelector((state) => state.settings.settings.credentials);
+  const { openaiApiKey, anthropicApiKey } = useAppSelector((state) => state.settings.settings.credentials);
   
   const { handleSendMessage } = useMessageHandler();
   const menuItems = useCommandItems(useDebounce(message, 50));
   
-  // Check if model is available in either provider
-  // For OpenAI models, we trust the pattern matching since not all models may be returned by the API
-  const isModelAvailable = isOpenAIModel(selectedModel) 
-    ? true  // Allow any model that matches OpenAI patterns
-    : ollamaModels.includes(selectedModel);
-  
-  // For OpenAI models, also check if API key is configured
-  const isOpenAIReady = isOpenAIModel(selectedModel) ? !!openaiApiKey?.trim() : true;
-  
-  const canSend = !!message.trim() && !isLoading && !activeAbortId && isModelAvailable && isOpenAIReady;
+  // Comprehensive send validation with detailed reasons
+  const getSendDisabledReason = (): string | null => {
+    if (!message.trim()) return "Enter a message to send";
+    if (isLoading) return "AI is currently responding";
+    if (activeAbortId) return "Cancel current generation first";
+    
+    // Provider-specific validation
+    if (isOpenAIModel(selectedModel)) {
+      if (!openaiApiKey?.trim()) return "OpenAI API key required (Settings)";
+      // OpenAI models are always "available" via pattern matching
+      return null;
+    }
+    
+    if (isAnthropicModel(selectedModel)) {
+      if (!anthropicApiKey?.trim()) return "Anthropic API key required (Settings)";
+      // Anthropic models are always "available" via pattern matching
+      return null;
+    }
+    
+    // Ollama models need to be locally available
+    if (!ollamaModels.includes(selectedModel)) {
+      return `Model "${selectedModel}" not available in Ollama`;
+    }
+    
+    return null;
+  };
+
+  const disabledReason = getSendDisabledReason();
+  const canSend = !disabledReason;
 
   const onSend = () => {
     if (canSend) {
@@ -126,8 +145,6 @@ export const ChatInput = () => {
           placeholder={
             isLoading ? "AI is thinking..." :
             activeAbortId ? "Generation in progress..." :
-            isOpenAIModel(selectedModel) && !openaiApiKey?.trim() ? "OpenAI API key required (Settings)" :
-            !isModelAvailable ? `Model "${selectedModel}" not available` :
             "Type a message... (: for commands)"
           }
           value={message}
@@ -140,14 +157,16 @@ export const ChatInput = () => {
           }}
           rows={1}
         />
-        <Button
-          onClick={onSend}
-          disabled={!canSend}
-          size="3"
-          style={{ alignSelf: "flex-end" }}
-        >
-          <Send size={16} />
-        </Button>
+        <Tooltip content={disabledReason || "Send message"}>
+          <Button
+            onClick={onSend}
+            disabled={!canSend}
+            size="3"
+            style={{ alignSelf: "flex-end" }}
+          >
+            <Send size={16} />
+          </Button>
+        </Tooltip>
       </Flex>
     </Box>
   );

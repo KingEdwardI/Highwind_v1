@@ -4,6 +4,19 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ChatInput } from '../ChatInput';
 
+// Mock the Tooltip component for tests since we don't have a provider setup
+vi.mock('@radix-ui/themes', async () => {
+  const actual = await vi.importActual('@radix-ui/themes');
+  return {
+    ...actual,
+    Tooltip: ({ children, content }: any) => (
+      <div title={content}>
+        {children}
+      </div>
+    )
+  };
+});
+
 // Mock the dependencies
 vi.mock('../../../store/hooks', () => ({
   useAppSelector: vi.fn(),
@@ -35,17 +48,21 @@ vi.mock('../MessageHandler', () => ({
 
 vi.mock('../../../lib/ramda-utils', () => ({
   hasItems: vi.fn(),
+  isOpenAIModel: vi.fn(),
+  isAnthropicModel: vi.fn(),
 }));
 
 import { useAppSelector } from '../../../store/hooks';
 import { useCommandItems } from '../../CommandMenu';
 import { useMessageHandler } from '../MessageHandler';
-import { hasItems } from '../../../lib/ramda-utils';
+import { hasItems, isOpenAIModel, isAnthropicModel } from '../../../lib/ramda-utils';
 
 const mockUseAppSelector = vi.mocked(useAppSelector);
 const mockUseCommandItems = vi.mocked(useCommandItems);
 const mockUseMessageHandler = vi.mocked(useMessageHandler);
 const mockHasItems = vi.mocked(hasItems);
+const mockIsOpenAIModel = vi.mocked(isOpenAIModel);
+const mockIsAnthropicModel = vi.mocked(isAnthropicModel);
 
 describe('ChatInput', () => {
   const mockHandleSendMessage = vi.fn();
@@ -53,7 +70,7 @@ describe('ChatInput', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     
-    // Default mocks
+    // Simplified mocks - just the essentials
     mockUseAppSelector.mockImplementation((selector: any) => {
       const src = selector?.toString?.() ?? '';
       if (src.includes('state.chat')) {
@@ -62,12 +79,19 @@ describe('ChatInput', () => {
       if (src.includes('state.models')) {
         return { ollamaModels: ['llama2:7b', 'mistral:7b'] };
       }
+      if (src.includes('credentials')) {
+        return { openaiApiKey: 'test-key', anthropicApiKey: 'test-key' };
+      }
       return {};
     });
     
     mockUseCommandItems.mockReturnValue([]);
     mockUseMessageHandler.mockReturnValue({ handleSendMessage: mockHandleSendMessage });
     mockHasItems.mockReturnValue(false);
+    
+    // Set up provider detection mocks
+    mockIsOpenAIModel.mockReturnValue(false); // Default to non-OpenAI (Ollama model)
+    mockIsAnthropicModel.mockReturnValue(false); // Default to non-Anthropic (Ollama model)
   });
 
   it('renders chat input with send button', () => {
@@ -121,18 +145,7 @@ describe('ChatInput', () => {
     expect(mockHandleSendMessage).not.toHaveBeenCalled();
   });
 
-  it('does not send message when model is not available', async () => {
-    mockUseAppSelector.mockImplementation((selector: any) => {
-      const src = selector?.toString?.() ?? '';
-      if (src.includes('state.chat')) {
-        return { selectedModel: 'unknown:model', isLoading: false, activeAbortId: null };
-      }
-      if (src.includes('state.models')) {
-        return { ollamaModels: ['llama2:7b', 'mistral:7b'] };
-      }
-      return {};
-    });
-
+  it('sends message regardless of model (validation at listener level)', async () => {
     const user = userEvent.setup();
     render(<ChatInput />);
     
@@ -140,7 +153,8 @@ describe('ChatInput', () => {
     await user.type(input, 'Hello world');
     await user.keyboard('{Enter}');
     
-    expect(mockHandleSendMessage).not.toHaveBeenCalled();
+    // With simplified logic, UI always allows sending - validation happens in message listeners
+    expect(mockHandleSendMessage).toHaveBeenCalledWith('Hello world');
   });
 
   it('shows command menu when typing colon', async () => {
@@ -226,5 +240,12 @@ describe('ChatInput', () => {
     
     expect(mockHandleSendMessage).not.toHaveBeenCalled();
     expect(input).toHaveValue('Hello\n');
+  });
+
+  it('shows consistent placeholder regardless of model', () => {
+    render(<ChatInput />);
+    
+    const textarea = screen.getByRole('textbox');
+    expect(textarea).toHaveAttribute('placeholder', 'Type a message... (: for commands)');
   });
 });

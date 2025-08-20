@@ -1,7 +1,7 @@
 import { createListenerMiddleware } from '@reduxjs/toolkit';
 import { invokeTool } from './toolSlice';
 import { addMessage, appendToMessageText, updateMessageStatus, setMessageErrorDetails } from './chatSlice';
-import { executeToolByName } from '../tools/executor';
+import { executeToolViaMcp } from '../tools/mcpBridge';
 import { requestPermission } from '../tools/permissionBridge';
 import { getTool } from '../tools/registry';
 import { logRun } from './devSlice';
@@ -34,8 +34,8 @@ toolListenerMiddleware.startListening({
     const controller = new AbortController();
     
     try {
-      // Provide a minimal permission request handler via bridge
-      const result = await executeToolByName(
+      // Execute via MCP server (unified tool execution)
+      const result = await executeToolViaMcp(
         name, 
         args, 
         { signal: controller.signal, now: () => new Date() },

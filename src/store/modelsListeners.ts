@@ -9,6 +9,9 @@ import {
   receiveOpenAIModels,
   failOpenAIModels,
   extractOpenAIModelNames,
+  requestAnthropicModels,
+  receiveAnthropicModels,
+  failAnthropicModels,
   setOllamaModelCapabilities,
   type OllamaModelCapabilities
 } from './modelsSlice.ts';
@@ -106,6 +109,43 @@ modelsListenerMiddleware.startListening({
         // Silently fail for individual model capability fetches
         console.debug(`Failed to fetch capabilities for ${modelName}:`, error);
       }
+    }
+  },
+});
+
+modelsListenerMiddleware.startListening({
+  actionCreator: requestAnthropicModels,
+  effect: async (_action, listenerApi) => {
+    try {
+      // Note: Anthropic doesn't have a public models endpoint like OpenAI
+      // For now, we'll use the static list but structure for future dynamic fetching
+      const staticAnthropicModels = [
+        'claude-3-5-sonnet-20241022',
+        'claude-3-5-sonnet-20240620', 
+        'claude-3-5-haiku-20241022',
+        'claude-3-opus-20240229',
+        'claude-3-sonnet-20240229',
+        'claude-3-haiku-20240307'
+      ];
+      
+      // Future: Could validate API key and fetch available models if endpoint becomes available
+      const state = listenerApi.getState() as RootState;
+      const anthropicApiKey = state.settings.settings.credentials.anthropicApiKey;
+      
+      if (!anthropicApiKey?.trim()) {
+        listenerApi.dispatch(failAnthropicModels('Anthropic API key not configured'));
+        return;
+      }
+
+      // For now, just return static models (future: dynamic API call)
+      listenerApi.dispatch(receiveAnthropicModels(staticAnthropicModels));
+      
+    } catch (error) {
+      let message = 'Unknown error fetching Anthropic models';
+      if (error instanceof Error) {
+        message = error.message;
+      }
+      listenerApi.dispatch(failAnthropicModels(message));
     }
   },
 });

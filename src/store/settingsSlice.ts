@@ -17,6 +17,7 @@ export interface AppSettings {
   // API Credentials
   credentials: {
     openaiApiKey: string;
+    anthropicApiKey: string;
   };
   
   // Chat Behavior  
@@ -47,6 +48,7 @@ const defaultSettings: AppSettings = {
   },
   credentials: {
     openaiApiKey: '',
+    anthropicApiKey: '',
   },
   chat: {
     maxTokens: 2048,

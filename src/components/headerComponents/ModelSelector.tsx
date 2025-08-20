@@ -4,7 +4,7 @@ import { DropdownMenu, Button, Text, Box, Callout, Badge } from "@radix-ui/theme
 import { ChevronDown, Cpu, Brain } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { requestOllamaModels, requestOpenAIModels, groupOllamaModels, groupOpenAIModels } from "../../store/modelsSlice";
+import { requestOllamaModels, requestOpenAIModels, requestAnthropicModels, groupOllamaModels, groupOpenAIModels, groupAnthropicModels } from "../../store/modelsSlice";
 import { setSelectedModel } from "../../store/chatSlice";
 import axios from "axios";
 import { suggestedOllamaToolModels } from "../../tools/providerAdapters/ollama";
@@ -12,7 +12,7 @@ import { OLLAMA_BASE_URL } from "../../lib/config";
 import { isEmptyArray, isReasoningModel } from "../../lib/ramda-utils";
 import { bumpModelFrecencyGlobal, getFrecentTopGlobal } from "./modelFrecency";
 
-export type ModelItem = { name: string; provider: "OpenAI" | "Ollama" };
+export type ModelItem = { name: string; provider: "OpenAI" | "Anthropic" | "Ollama" };
 
 interface ModelSelectorProps {
   onSelectionChange?: (value: string) => void;
@@ -25,7 +25,7 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   const [isOpen, setIsOpen] = useState(false);
 
   const dispatch = useAppDispatch();
-  const { ollamaModels, openaiModels, ollamaCapabilities, isLoading } = useAppSelector((s) => s.models);
+  const { ollamaModels, openaiModels, anthropicModels, ollamaCapabilities, isLoading } = useAppSelector((s) => s.models);
   const ollamaError = useAppSelector((s) => s.models.error);
   const chat = useAppSelector((s) => s.chat);
   const { selectedModel, messages } = chat;
@@ -47,6 +47,7 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
     // fire once on mount
     dispatch(requestOllamaModels());
     dispatch(requestOpenAIModels());
+    dispatch(requestAnthropicModels());
   }, [dispatch]);
 
   // Group OpenAI models by family, combining static and dynamic
@@ -63,6 +64,27 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
     );
   }, [openaiGroups]);
 
+  // Group Anthropic models by family, combining static and dynamic
+  const anthropicGroups = useMemo(() => {
+    const staticModels = [
+      'claude-3-5-sonnet-20241022',
+      'claude-3-5-sonnet-20240620', 
+      'claude-3-5-haiku-20241022',
+      'claude-3-opus-20240229',
+      'claude-3-sonnet-20240229',
+      'claude-3-haiku-20240307'
+    ];
+    const allAnthropicModels = [...staticModels, ...(anthropicModels || [])];
+    const uniqueModels = Array.from(new Set(allAnthropicModels));
+    return groupAnthropicModels(uniqueModels);
+  }, [anthropicModels]);
+  
+  const anthropicCombined: ModelItem[] = useMemo(() => {
+    return anthropicGroups.flatMap(group => 
+      group.models.map(name => ({ name, provider: "Anthropic" as const }))
+    );
+  }, [anthropicGroups]);
+
   const ollamaGroups = useMemo(() => {
     if (!ollamaModels || isEmptyArray(ollamaModels)) {
       return [{ name: "Llama", models: ["llama2"] }];
@@ -73,10 +95,13 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   // Determine the provider for a given model name
   const getModelProvider = useMemo(() => {
     const openaiModelNames = openaiCombined.map(m => m.name);
-    return (modelName: string): "OpenAI" | "Ollama" => {
-      return openaiModelNames.includes(modelName) ? "OpenAI" : "Ollama";
+    const anthropicModelNames = anthropicCombined.map(m => m.name);
+    return (modelName: string): "OpenAI" | "Anthropic" | "Ollama" => {
+      if (openaiModelNames.includes(modelName)) return "OpenAI";
+      if (anthropicModelNames.includes(modelName)) return "Anthropic";
+      return "Ollama";
     };
-  }, [openaiCombined]);
+  }, [openaiCombined, anthropicCombined]);
 
   // Create the selected model item based on the last active message model
   const selectedModelItem = useMemo((): ModelItem => {
@@ -102,21 +127,23 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   };
 
   const openai = openaiCombined;
+  const anthropic = anthropicCombined;
   const ollama = ollamaGroups.flatMap(group => 
     group.models.map(name => ({ name, provider: "Ollama" as const }))
   );
 
   const knownOllamaSet = new Set(ollama.map(m => m.name));
 
-  // Frecency top picks across all models (OpenAI + Ollama) from localStorage
+  // Frecency top picks across all models (OpenAI + Anthropic + Ollama) from localStorage
   const frecentTopItems: ModelItem[] = useMemo(() => {
     const candidateNames = Array.from(new Set([
       ...openai.map(m => m.name),
+      ...anthropic.map(m => m.name),
       ...ollama.map(m => m.name),
     ]));
     const top = getFrecentTopGlobal(candidateNames, 4);
     return top.map((name) => ({ name, provider: getModelProvider(name) }));
-  }, [openai, ollama, getModelProvider, isOpen]);
+  }, [openai, anthropic, ollama, getModelProvider, isOpen]);
 
   const pullModel = async (model: string) => {
     try {
@@ -213,6 +240,46 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
 
         <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
 
+        {/* Anthropic Models */}
+        <DropdownMenu.Label>Anthropic</DropdownMenu.Label>
+        {anthropicGroups.map((group) => {
+          const hasSelectedModel = group.models.includes(selected?.name || '');
+          return (
+            <DropdownMenu.Sub key={group.name}>
+              <DropdownMenu.SubTrigger
+                style={{
+                  backgroundColor: hasSelectedModel ? "var(--accent-3)" : undefined,
+                  fontWeight: hasSelectedModel ? "500" : undefined,
+                }}
+              >
+                <Text size="2">{group.name}</Text>
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent>
+                {group.models.map((modelName) => {
+                  const item = { name: modelName, provider: "Anthropic" as const };
+                  return (
+                    <DropdownMenu.Item
+                      key={modelName}
+                      onSelect={() => handlePick(item)}
+                      style={{
+                        fontFamily: mono,
+                        backgroundColor: selected?.name === modelName ? "var(--accent-3)" : undefined,
+                      }}
+                    >
+                      <Text size="2">{modelName}</Text>
+                      {isReasoningModel(modelName, ollamaCapabilities) && (
+                        <Brain size={14} style={{ marginLeft: 'auto', color: 'var(--blue-9)' }} />
+                      )}
+                    </DropdownMenu.Item>
+                  );
+                })}
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          );
+        })}
+
+        <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
+
         {/* Ollama Models */}
         <DropdownMenu.Label>Ollama {isLoading && "(Loading...)"}</DropdownMenu.Label>
         {ollamaGroups.map((group) => {
@@ -278,7 +345,7 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
               onSelect={() => {
                 const modelName = prompt("Enter model name:");
                 if (modelName) {
-                  const item = ollama.find((m) => m.name === modelName) || openai.find((m) => m.name === modelName);
+                  const item = ollama.find((m) => m.name === modelName) || openai.find((m) => m.name === modelName) || anthropic.find((m) => m.name === modelName);
                   if (item) handlePick(item);
                 }
               }}

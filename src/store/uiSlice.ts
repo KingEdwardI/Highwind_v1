@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-export type ViewName = 'chat' | 'aeon';
+export type ViewName = 'chat' | 'aeon' | 'settings';
 
 interface XRayMode {
   enabled: boolean;

@@ -8,9 +8,9 @@ import type {
   ToolInfo,
   McpServerConfig
 } from './types';
-import { createLogger, type Logger } from './logger';
-import { zodToJsonSchemaObject } from './schema-converter';
-import { PermissionManager } from './permissions';
+import { createLogger, type Logger } from './logger.js';
+import { zodToJsonSchemaObject } from './schema-converter.js';
+import { PermissionManager } from './permissions.js';
 
 export class McpServer {
   private logger: Logger;
@@ -198,6 +198,6 @@ export class McpServer {
 export const createMcpServer = McpServer.create;
 
 // Re-export types
-export * from './types';
-export * from './logger';
-export * from './permissions';
+export * from './types.js';
+export * from './logger.js';
+export * from './permissions.js';

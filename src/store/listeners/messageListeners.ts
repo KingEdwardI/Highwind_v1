@@ -3,6 +3,7 @@
 import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, setMessageError, setMessageToolCalls } from '../chatSlice';
 import { chatStream, OllamaMessage } from '../../lib/ollama';
 import { openaiChatStream, toOpenAIMessages } from '../../lib/openai';
+import { anthropicChatStream, toAnthropicMessages } from '../../lib/anthropic';
 // import { listToolDefs } from '../../tools/registry';
 // import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
 import { detectToolCalls } from '../../lib/toolCall';
@@ -10,7 +11,7 @@ import { invokeTool } from '../toolSlice';
 import { OLLAMA_BASE_URL } from '../../lib/config';
 import type { RootState } from '../index';
 import { controllerMap, extractErrorDetails, getSystemMetricsSnapshot } from './shared';
-import { filterValidMessages, toOllamaMessage, hasItems, isOpenAIModel } from '../../lib/ramda-utils';
+import { filterValidMessages, toOllamaMessage, hasItems, isOpenAIModel, isAnthropicModel } from '../../lib/ramda-utils';
 
 // Listen for new user messages and handle chat streaming
 export const addMessageListener = {
@@ -169,6 +170,142 @@ export const addMessageListener = {
           onError: (error) => {
             const errorDetails = extractErrorDetails(error);
             listenerApi.dispatch(setMessageError({ id: assistantId, message: 'OpenAI request failed', details: errorDetails }));
+            listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'failed' }));
+            listenerApi.dispatch(setLoading(false));
+            listenerApi.dispatch(setActiveAbortId(null));
+            controllerMap.delete(assistantId);
+          },
+        });
+        return;
+      }
+
+      // Handle Anthropic models separately
+      if (isAnthropicModel(selectedModel)) {
+        const anthropicApiKey = state.settings.settings.credentials.anthropicApiKey;
+        
+        if (!anthropicApiKey?.trim()) {
+          listenerApi.dispatch(setError('Anthropic API key is required. Please set it in Settings.'));
+          return;
+        }
+
+        // Build message history for Anthropic
+        const anthropicHistory = toAnthropicMessages(filterValidMessages(messages));
+
+        // Placeholder assistant message
+        const assistantId = Date.now().toString();
+        listenerApi.dispatch(addMessage({
+          id: assistantId,
+          text: '',
+          isUser: false,
+          timestamp: new Date().toISOString(),
+          status: 'sending',
+          model: selectedModel,
+        }));
+
+        // Track AbortController in a module map for true abort
+        const controller = new AbortController();
+        controllerMap.set(assistantId, controller);
+        listenerApi.dispatch(setActiveAbortId(assistantId));
+
+        let lastRaw: unknown = null;
+        let chunkCount = 0;
+        const startTime = Date.now();
+        const baselinePromise = getSystemMetricsSnapshot();
+
+        // Check for system prompt (Anthropic excels at system prompts)
+        const systemPrompt = chatSettings.systemMessage.enabled 
+          ? chatSettings.systemMessage.defaultPrompt
+          : currentConversationId && devState.profiles[currentConversationId]?.customSystemPrompt
+          ? devState.profiles[currentConversationId]?.customSystemPrompt
+          : undefined;
+
+        await anthropicChatStream({
+          apiKey: anthropicApiKey,
+          model: selectedModel,
+          messages: anthropicHistory,
+          systemPrompt,
+          options: {
+            temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
+            max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
+            top_p: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topP : undefined,
+            top_k: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topK : undefined,
+          },
+          signal: controller.signal,
+          onDelta: (delta) => {
+            listenerApi.dispatch(appendToMessageText({ id: assistantId, delta }));
+          },
+          onRawChunk: (chunk) => {
+            lastRaw = chunk;
+            chunkCount += 1;
+            if (state.settings?.settings?.chat?.storeRawChunks) {
+              listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk }));
+            }
+          },
+          onDone: (summary) => {
+            // Push a final aggregate chunk summarizing the stream (only if raw chunks are enabled)
+            if (state.settings?.settings?.chat?.storeRawChunks) {
+              listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: {
+                aggregate: true,
+                provider: 'anthropic',
+                chunkCount,
+                last: lastRaw ?? null,
+                summary,
+              }}));
+            }
+            
+            // Capture timing and token metrics
+            const responseTime = Date.now() - startTime;
+            const tokens = summary.outputTokens || 0;
+            
+            Promise.all([baselinePromise, getSystemMetricsSnapshot()]).then(([baseline, post]) => {
+              const cpu = post?.cpu_usage_percent;
+              const memUsed = post?.mem_used_bytes;
+              const rxDelta = baseline && post ? Math.max(0, post.net_total_received_bytes - baseline.net_total_received_bytes) : undefined;
+              const txDelta = baseline && post ? Math.max(0, post.net_total_transmitted_bytes - baseline.net_total_transmitted_bytes) : undefined;
+              const bytesReceivedDuringStream = summary.bytesReceived;
+
+              listenerApi.dispatch(updateMessageMetrics({
+                id: assistantId,
+                tokens,
+                responseTime,
+                metrics: {
+                  cpuUsagePercent: cpu,
+                  memUsedBytes: memUsed,
+                  netRxBytes: rxDelta,
+                  netTxBytes: txDelta,
+                  bytesReceivedDuringStream,
+                }
+              }));
+            });
+
+            // Tool detection and execution (if any)
+            const fullText = state.chat.messages.find(m => m.id === assistantId)?.text || '';
+            if (fullText) {
+              const toolCalls = detectToolCalls(fullText);
+              if (toolCalls && toolCalls.length > 0) {
+                listenerApi.dispatch(setMessageToolCalls({ id: assistantId, toolCalls }));
+                toolCalls.forEach((toolCall) => {
+                  const toolInvocation = {
+                    id: `${assistantId}-${toolCall.name}-${Date.now()}`,
+                    name: toolCall.name,
+                    args: toolCall.args,
+                    timestamp: new Date().toISOString(),
+                    initiatedBy: 'assistant' as const,
+                  };
+                  listenerApi.dispatch(invokeTool(toolInvocation));
+                });
+              }
+            }
+
+            // Mark as received and clear loading
+            listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'sent' }));
+            listenerApi.dispatch(setLoading(false));
+            listenerApi.dispatch(setActiveAbortId(null));
+            controllerMap.delete(assistantId);
+          },
+          onError: (error) => {
+            const errorDetails = extractErrorDetails(error);
+            listenerApi.dispatch(setMessageError({ id: assistantId, message: 'Anthropic request failed', details: errorDetails }));
             listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'failed' }));
             listenerApi.dispatch(setLoading(false));
             listenerApi.dispatch(setActiveAbortId(null));

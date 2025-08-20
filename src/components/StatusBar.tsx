@@ -1,8 +1,7 @@
-import { Flex, Button, Text } from "@radix-ui/themes";
-import { Settings, Hash, Zap, Clock, Database, MessageCircle } from "lucide-react";
+import { Flex, Text } from "@radix-ui/themes";
+import { Hash, Zap, Clock, Database, MessageCircle } from "lucide-react";
 import { useAppSelector } from "../store/hooks";
-import { SettingsModal } from "./SettingsModal";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 interface StatusMetricProps {
   icon: React.ReactNode;
@@ -20,11 +19,6 @@ const StatusMetric = ({ icon, value, label }: StatusMetricProps) => (
 
 const StatusBar = () => {
   const { totalTokens, messages } = useAppSelector((state) => state.chat);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-
-  const handleSettingsClick = () => {
-    setSettingsOpen(true);
-  };
 
   // Calculate throughput from recent assistant messages
   const throughput = useMemo(() => {
@@ -59,62 +53,45 @@ const StatusBar = () => {
   const dbStatus = "connected"; // This would come from actual DB state in real implementation
 
   return (
-    <>
-      <Flex
-        align="center"
-        justify="between"
-        style={{
-          height: "var(--size-statusbar)",
-          padding: "0 var(--space-page-x)",
-          borderTop: "1px solid var(--gray-6)",
-          backgroundColor: "var(--gray-2)",
-        }}
-      >
-        {/* Left side - Settings */}
-        <Button
-          variant="ghost"
-          size="1"
-          onClick={handleSettingsClick}
-          style={{ padding: "4px" }}
-        >
-          <Settings size={16} />
-        </Button>
-        
-        {/* Right side - Status metrics */}
-        <Flex align="center" gap="4">
-          <StatusMetric
-            icon={<Database size={12} />}
-            value={dbStatus}
-            label=""
-          />
-          <StatusMetric
-            icon={<MessageCircle size={12} />}
-            value={totalRequests.toString()}
-            label="requests"
-          />
-          <StatusMetric
-            icon={<Clock size={12} />}
-            value={`${avgLatency}ms`}
-            label="latency"
-          />
-          <StatusMetric
-            icon={<Zap size={12} />}
-            value={throughput.toString()}
-            label="tok/s"
-          />
-          <StatusMetric
-            icon={<Hash size={12} />}
-            value={totalTokens.toString()}
-            label="tokens"
-          />
-        </Flex>
+    <Flex
+      align="center"
+      justify="end"
+      style={{
+        height: "var(--size-statusbar)",
+        padding: "0 var(--space-page-x)",
+        borderTop: "1px solid var(--gray-6)",
+        backgroundColor: "var(--gray-2)",
+      }}
+    >
+      {/* Status metrics */}
+      <Flex align="center" gap="4">
+        <StatusMetric
+          icon={<Database size={12} />}
+          value={dbStatus}
+          label=""
+        />
+        <StatusMetric
+          icon={<MessageCircle size={12} />}
+          value={totalRequests.toString()}
+          label="requests"
+        />
+        <StatusMetric
+          icon={<Clock size={12} />}
+          value={`${avgLatency}ms`}
+          label="latency"
+        />
+        <StatusMetric
+          icon={<Zap size={12} />}
+          value={throughput.toString()}
+          label="tok/s"
+        />
+        <StatusMetric
+          icon={<Hash size={12} />}
+          value={totalTokens.toString()}
+          label="tokens"
+        />
       </Flex>
-      
-      <SettingsModal 
-        isOpen={settingsOpen} 
-        onClose={() => setSettingsOpen(false)} 
-      />
-    </>
+    </Flex>
   );
 };
 

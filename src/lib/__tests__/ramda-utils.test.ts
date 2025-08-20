@@ -8,7 +8,10 @@ import {
   isErrorMessage,
   isValidChatMessage,
   isOpenAIModel,
+  isAnthropicModel,
+  isOllamaModel,
   getModelProvider,
+  isReasoningModel,
   toOllamaMessage,
   filterValidMessages,
   isString,
@@ -161,29 +164,138 @@ describe('ramda-utils', () => {
 
   describe('MODEL PROVIDER LOGIC', () => {
     describe('isOpenAIModel', () => {
-      it('returns true for OpenAI models', () => {
+      it('returns true for static OpenAI models', () => {
         expect(isOpenAIModel('gpt-4o-mini')).toBe(true);
         expect(isOpenAIModel('gpt-4o')).toBe(true);
         expect(isOpenAIModel('gpt-4-turbo')).toBe(true);
       });
 
+      it('returns true for pattern-matched OpenAI models', () => {
+        expect(isOpenAIModel('gpt-5')).toBe(true);
+        expect(isOpenAIModel('gpt-3.5-turbo')).toBe(true);
+        expect(isOpenAIModel('o1-mini')).toBe(true);
+        expect(isOpenAIModel('o3-pro')).toBe(true);
+        expect(isOpenAIModel('chatgpt-4o-latest')).toBe(true);
+      });
+
       it('returns false for non-OpenAI models', () => {
         expect(isOpenAIModel('llama2')).toBe(false);
+        expect(isOpenAIModel('claude-3-opus')).toBe(false);
         expect(isOpenAIModel('mistral')).toBe(false);
         expect(isOpenAIModel('')).toBe(false);
+      });
+    });
+
+    describe('isAnthropicModel', () => {
+      it('returns true for static Anthropic models', () => {
+        expect(isAnthropicModel('claude-3-5-sonnet-20241022')).toBe(true);
+        expect(isAnthropicModel('claude-3-opus-20240229')).toBe(true);
+        expect(isAnthropicModel('claude-3-haiku-20240307')).toBe(true);
+      });
+
+      it('returns true for pattern-matched Anthropic models', () => {
+        expect(isAnthropicModel('claude-3-5-sonnet')).toBe(true);
+        expect(isAnthropicModel('claude-2.1')).toBe(true);
+        expect(isAnthropicModel('claude-instant')).toBe(true);
+        expect(isAnthropicModel('anthropic-model')).toBe(true);
+      });
+
+      it('returns false for non-Anthropic models', () => {
+        expect(isAnthropicModel('gpt-4o')).toBe(false);
+        expect(isAnthropicModel('llama2')).toBe(false);
+        expect(isAnthropicModel('mistral')).toBe(false);
+        expect(isAnthropicModel('')).toBe(false);
+      });
+    });
+
+    describe('isOllamaModel', () => {
+      it('returns true for Ollama models (not OpenAI or Anthropic)', () => {
+        expect(isOllamaModel('llama2')).toBe(true);
+        expect(isOllamaModel('mistral')).toBe(true);
+        expect(isOllamaModel('gemma')).toBe(true);
+        expect(isOllamaModel('qwen2.5')).toBe(true);
+      });
+
+      it('returns false for OpenAI models', () => {
+        expect(isOllamaModel('gpt-4o')).toBe(false);
+        expect(isOllamaModel('o1-mini')).toBe(false);
+      });
+
+      it('returns false for Anthropic models', () => {
+        expect(isOllamaModel('claude-3-opus')).toBe(false);
+        expect(isOllamaModel('claude-3-5-sonnet')).toBe(false);
       });
     });
 
     describe('getModelProvider', () => {
       it('returns OpenAI for OpenAI models', () => {
         expect(getModelProvider('gpt-4o')).toBe('OpenAI');
-        expect(getModelProvider('gpt-4-turbo')).toBe('OpenAI');
+        expect(getModelProvider('o1-mini')).toBe('OpenAI');
+        expect(getModelProvider('gpt-3.5-turbo')).toBe('OpenAI');
       });
 
-      it('returns Ollama for non-OpenAI models', () => {
+      it('returns Anthropic for Anthropic models', () => {
+        expect(getModelProvider('claude-3-5-sonnet-20241022')).toBe('Anthropic');
+        expect(getModelProvider('claude-3-opus')).toBe('Anthropic');
+        expect(getModelProvider('claude-2.1')).toBe('Anthropic');
+      });
+
+      it('returns Ollama for Ollama models', () => {
         expect(getModelProvider('llama2')).toBe('Ollama');
         expect(getModelProvider('mistral')).toBe('Ollama');
-        expect(getModelProvider('')).toBe('Ollama');
+        expect(getModelProvider('qwen2.5')).toBe('Ollama');
+      });
+    });
+
+    describe('isReasoningModel', () => {
+      it('identifies OpenAI O-series as reasoning models', () => {
+        expect(isReasoningModel('o1')).toBe(true);
+        expect(isReasoningModel('o1-mini')).toBe(true);
+        expect(isReasoningModel('o3-pro')).toBe(true);
+        expect(isReasoningModel('o4-mini')).toBe(true);
+      });
+
+      it('identifies Anthropic reasoning models', () => {
+        expect(isReasoningModel('claude-3-5-sonnet-20241022')).toBe(true);
+        expect(isReasoningModel('claude-3-opus-20240229')).toBe(true);
+        expect(isReasoningModel('claude-3-sonnet')).toBe(true);
+      });
+
+      it('identifies Ollama reasoning models by pattern', () => {
+        expect(isReasoningModel('deepseek-r1')).toBe(true);
+        expect(isReasoningModel('qwen-cot')).toBe(true);
+        expect(isReasoningModel('llama-reasoning')).toBe(true);
+        expect(isReasoningModel('mistral-reasoning')).toBe(true);
+      });
+
+      it('uses API capabilities for Ollama when available', () => {
+        const ollamaCapabilities = {
+          'deepseek-r1:7b': { hasThinking: true },
+          'llama2': { hasThinking: false }
+        };
+
+        expect(isReasoningModel('deepseek-r1:7b', ollamaCapabilities)).toBe(true);
+        expect(isReasoningModel('llama2', ollamaCapabilities)).toBe(false);
+        
+        // Falls back to pattern matching when not in capabilities
+        expect(isReasoningModel('deepseek-r1-unknown', ollamaCapabilities)).toBe(true);
+      });
+
+      it('returns false for non-reasoning models', () => {
+        expect(isReasoningModel('gpt-4o')).toBe(false);
+        expect(isReasoningModel('claude-3-haiku')).toBe(false);
+        expect(isReasoningModel('llama2')).toBe(false);
+        expect(isReasoningModel('mistral:7b')).toBe(false);
+        expect(isReasoningModel('')).toBe(false);
+      });
+
+      it('handles edge cases gracefully', () => {
+        expect(isReasoningModel('')).toBe(false);
+        expect(isReasoningModel('   ')).toBe(false);
+        
+        // Should work with undefined capabilities
+        expect(isReasoningModel('o1-mini', undefined)).toBe(true);
+        expect(isReasoningModel('claude-3-opus', {})).toBe(true);
       });
     });
   });
@@ -312,6 +424,63 @@ describe('ramda-utils', () => {
         const array = [1, 2, 3];
         const result = getLastMatching((n: number) => n === 2, array);
         expect(result).toBe(2);
+      });
+    });
+  });
+
+  describe('INTEGRATION TESTS', () => {
+    it('maintains consistency between provider detection functions', () => {
+      const testModels = [
+        'gpt-4o',
+        'o1-mini', 
+        'claude-3-5-sonnet-20241022',
+        'claude-3-opus',
+        'llama2',
+        'mistral:7b',
+        'qwen2.5:7b'
+      ];
+
+      testModels.forEach(model => {
+        const provider = getModelProvider(model);
+        const isOpenAI = isOpenAIModel(model);
+        const isAnthropic = isAnthropicModel(model);
+        const isOllama = isOllamaModel(model);
+
+        // Exactly one should be true
+        const trueCount = [isOpenAI, isAnthropic, isOllama].filter(Boolean).length;
+        expect(trueCount).toBe(1);
+
+        // Provider should match the detection
+        if (isOpenAI) expect(provider).toBe('OpenAI');
+        if (isAnthropic) expect(provider).toBe('Anthropic');
+        if (isOllama) expect(provider).toBe('Ollama');
+      });
+    });
+
+    it('reasoning detection works across all providers', () => {
+      const reasoningModels = [
+        'o1-mini',           // OpenAI
+        'o3-pro',            // OpenAI
+        'claude-3-5-sonnet', // Anthropic
+        'claude-3-opus',     // Anthropic
+        'deepseek-r1',       // Ollama
+        'qwen-cot'           // Ollama
+      ];
+
+      const nonReasoningModels = [
+        'gpt-4o',            // OpenAI
+        'gpt-5',             // OpenAI  
+        'claude-3-haiku',    // Anthropic
+        'llama2',            // Ollama
+        'mistral:7b'         // Ollama
+      ];
+
+      reasoningModels.forEach(model => {
+        expect(isReasoningModel(model)).toBe(true);
+      });
+
+      nonReasoningModels.forEach(model => {
+        expect(isReasoningModel(model)).toBe(false);
       });
     });
   });

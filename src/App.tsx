@@ -9,6 +9,7 @@ import { StatusBar } from "./components/StatusBar";
 import { ChatArea } from "./components/messages/ChatArea";
 import { ChatInput } from "./components/ChatInput";
 import { AeonEditor } from "./components/aeonEditor";
+import { SettingsPage } from "./components/settingsComponents";
 import { PermissionDialog } from "./components/PermissionDialog";
 import { store } from "./store";
 import { createThemeCSS } from "./theme";
@@ -123,12 +124,17 @@ function AppContent() {
               <ChatArea />
               <ChatInput />
             </>
-          ) : (
+          ) : view === 'aeon' ? (
             <>
               <AeonEditor />
               {/* no chat input in aeon view */}
             </>
-          )}
+          ) : view === 'settings' ? (
+            <>
+              <SettingsPage />
+              {/* no chat input in settings view */}
+            </>
+          ) : null}
         </Box>
 
         <Box style={{ gridArea: 'status', minWidth: 0 }}>

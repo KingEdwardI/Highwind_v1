@@ -1,7 +1,7 @@
 // Common functional utilities using Ramda
 // Provides semantic helpers and composable predicates for the app
 
-import { pipe, complement, isEmpty, prop, propEq, anyPass, allPass, isNil, is, includes, ifElse, always } from 'ramda';
+import { pipe, complement, isEmpty, prop, propEq, anyPass, allPass, isNil, is, includes } from 'ramda';
 import type { OllamaMessage } from '../lib/ollama';
 
 // =============================================================================
@@ -75,6 +75,18 @@ export const isValidChatMessage = (message: any): boolean => allPass([
 const STATIC_OPENAI_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
 
 /**
+ * List of known static Anthropic model names (fallback)
+ */
+const STATIC_ANTHROPIC_MODELS = [
+  'claude-3-5-sonnet-20241022',
+  'claude-3-5-sonnet-20240620', 
+  'claude-3-5-haiku-20241022',
+  'claude-3-opus-20240229',
+  'claude-3-sonnet-20240229',
+  'claude-3-haiku-20240307'
+];
+
+/**
  * Determines if a model name belongs to OpenAI using pattern matching
  * This is more flexible than a hardcoded list and handles dynamic models
  * Example: isOpenAIModel('gpt-4o') → true, isOpenAIModel('o1-mini') → true
@@ -108,24 +120,49 @@ export const isOpenAIModel = (modelName: string): boolean => {
 
 /**
  * Gets the provider name for a given model
- * Returns 'OpenAI' for OpenAI models, 'Ollama' for everything else
+ * Returns 'OpenAI', 'Anthropic', or 'Ollama'
  * 
  * Example: getModelProvider('gpt-4o') → 'OpenAI'
+ *          getModelProvider('claude-3-5-sonnet') → 'Anthropic'
  *          getModelProvider('llama2') → 'Ollama'
  */
-export const getModelProvider = ifElse(
-  isOpenAIModel,        // Use the pattern-based detection
-  always('OpenAI'),     // Return 'OpenAI'
-  always('Ollama')      // Otherwise return 'Ollama'
-);
+export const getModelProvider = (modelName: string): 'OpenAI' | 'Anthropic' | 'Ollama' => {
+  if (isOpenAIModel(modelName)) return 'OpenAI';
+  if (isAnthropicModel(modelName)) return 'Anthropic';
+  return 'Ollama';
+};
 
 /**
- * Determines if a model is served by Ollama
- * Complement of isOpenAIModel - anything not OpenAI is assumed to be Ollama
+ * Determines if a model name belongs to Anthropic using pattern matching
+ * This is more flexible than a hardcoded list and handles dynamic models
+ * Example: isAnthropicModel('claude-3-5-sonnet') → true
+ */
+export const isAnthropicModel = (modelName: string): boolean => {
+  if (!modelName) return false;
+  
+  // Check static models first for backward compatibility
+  if (includes(modelName, STATIC_ANTHROPIC_MODELS)) return true;
+  
+  // Pattern-based detection for all Anthropic models
+  const name = modelName.toLowerCase();
+  
+  // Anthropic model patterns
+  const anthropicPatterns = [
+    /^claude/, // Claude series (claude-3, claude-3-5, etc.)
+    /^anthropic/, // Future anthropic models
+  ];
+  
+  return anthropicPatterns.some(pattern => pattern.test(name));
+};
+
+/**
+ * Determines if a model is served by Ollama (not OpenAI or Anthropic)
  * 
  * Example: isOllamaModel('llama2') → true, isOllamaModel('gpt-4') → false
  */
-export const isOllamaModel = complement(isOpenAIModel);
+export const isOllamaModel = (modelName: string): boolean => {
+  return !isOpenAIModel(modelName) && !isAnthropicModel(modelName);
+};
 
 /**
  * Determines if a model has reasoning/thinking capabilities
@@ -144,6 +181,16 @@ export const isReasoningModel = (modelName: string, ollamaCapabilities?: Record<
   
   // OpenAI reasoning models (O-series) - API doesn't provide capability metadata
   if (/^o[1-9]/.test(name)) return true;
+  
+  // Anthropic reasoning models - Claude models with strong reasoning capabilities
+  const anthropicReasoningPatterns = [
+    /claude-3\.5.*sonnet/,    // Claude 3.5 Sonnet (strongest reasoning)
+    /claude-3.*opus/,         // Claude 3 Opus (strong reasoning)
+    /claude.*sonnet/,         // Future Sonnet models
+    /claude.*opus/,           // Future Opus models
+  ];
+  
+  if (anthropicReasoningPatterns.some(pattern => pattern.test(name))) return true;
   
   // Ollama reasoning models (fallback patterns when API data not available)
   const ollamaReasoningPatterns = [

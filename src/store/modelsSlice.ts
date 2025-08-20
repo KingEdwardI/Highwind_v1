@@ -9,11 +9,14 @@ export interface OllamaModelCapabilities {
 export interface ModelsState {
   ollamaModels: string[];
   openaiModels: string[];
+  anthropicModels: string[];
   ollamaCapabilities: Record<string, OllamaModelCapabilities>; // modelName -> capabilities
   isLoading: boolean;
   isLoadingOpenAI: boolean;
+  isLoadingAnthropic: boolean;
   error: string | null;
   openaiError: string | null;
+  anthropicError: string | null;
 }
 
 export interface ModelGroup {
@@ -95,11 +98,14 @@ export const groupOllamaModels = (modelNames: string[]): ModelGroup[] => {
 const initialState: ModelsState = {
   ollamaModels: [],
   openaiModels: [],
+  anthropicModels: [],
   ollamaCapabilities: {},
   isLoading: false,
   isLoadingOpenAI: false,
+  isLoadingAnthropic: false,
   error: null,
   openaiError: null,
+  anthropicError: null,
 };
 
 // Narrowing helpers for unknown JSON
@@ -251,6 +257,70 @@ export const extractOpenAIModelNames = (data: unknown): string[] => {
   });
 };
 
+// Anthropic model family classification for grouping
+type AnthropicModelFamily = 'Claude-3.5' | 'Claude-3' | 'Claude-2' | 'Claude-1' | 'Other';
+
+const classifyAnthropicModel = (modelId: string): { family: AnthropicModelFamily; priority: number } => {
+  const id = modelId.toLowerCase();
+  
+  // Claude 3.5 series (latest and most capable)
+  if (id.includes('claude-3.5') || id.includes('claude-3-5')) {
+    const priority = id.includes('haiku') ? 3 : id.includes('sonnet') ? 2 : 1;
+    return { family: 'Claude-3.5', priority };
+  }
+  
+  // Claude 3 series
+  if (id.includes('claude-3') || id.includes('claude3')) {
+    let priority = 2;
+    if (id.includes('opus')) priority = 1;
+    else if (id.includes('sonnet')) priority = 2;
+    else if (id.includes('haiku')) priority = 3;
+    return { family: 'Claude-3', priority };
+  }
+  
+  // Claude 2 series
+  if (id.includes('claude-2') || id.includes('claude2')) {
+    return { family: 'Claude-2', priority: 1 };
+  }
+  
+  // Claude 1 series (legacy)
+  if (id.includes('claude-1') || id.includes('claude1') || id.includes('claude-instant')) {
+    return { family: 'Claude-1', priority: 1 };
+  }
+  
+  return { family: 'Other', priority: 10 };
+};
+
+export const groupAnthropicModels = (modelNames: string[]): ModelGroup[] => {
+  // Classify and sort models
+  const classifiedModels = modelNames
+    .map(name => ({ name, ...classifyAnthropicModel(name) }))
+    .sort((a, b) => a.priority - b.priority);
+  
+  // Group by family
+  const families: Record<AnthropicModelFamily, string[]> = {
+    'Claude-3.5': [],
+    'Claude-3': [],
+    'Claude-2': [],
+    'Claude-1': [],
+    'Other': []
+  };
+  
+  classifiedModels.forEach(model => {
+    families[model.family].push(model.name);
+  });
+  
+  // Return non-empty groups in priority order
+  const familyOrder: AnthropicModelFamily[] = ['Claude-3.5', 'Claude-3', 'Claude-2', 'Claude-1', 'Other'];
+  
+  return familyOrder
+    .filter(family => families[family].length > 0)
+    .map(family => ({
+      name: family,
+      models: families[family]
+    }));
+};
+
 export const modelsSlice = createSlice({
   name: 'models',
   initialState,
@@ -289,6 +359,19 @@ export const modelsSlice = createSlice({
       const capability = action.payload;
       state.ollamaCapabilities[capability.modelName] = capability;
     },
+    requestAnthropicModels: (state) => {
+      state.isLoadingAnthropic = true;
+      state.anthropicError = null;
+    },
+    receiveAnthropicModels: (state, action: PayloadAction<string[]>) => {
+      state.isLoadingAnthropic = false;
+      state.anthropicError = null;
+      state.anthropicModels = action.payload;
+    },
+    failAnthropicModels: (state, action: PayloadAction<string>) => {
+      state.isLoadingAnthropic = false;
+      state.anthropicError = action.payload;
+    },
   },
   extraReducers: () => {},
 });
@@ -301,7 +384,10 @@ export const {
   requestOpenAIModels,
   receiveOpenAIModels,
   failOpenAIModels,
-  setOllamaModelCapabilities
+  setOllamaModelCapabilities,
+  requestAnthropicModels,
+  receiveAnthropicModels,
+  failAnthropicModels
 } = modelsSlice.actions;
 
 

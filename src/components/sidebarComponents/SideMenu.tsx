@@ -1,7 +1,7 @@
 // Main sidebar container component
 
 import { Flex, Box, Text, Button, ScrollArea } from "@radix-ui/themes";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, Settings } from "lucide-react";
 import { useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { createConversation, switchConversation } from "../../store/chatSlice";
@@ -44,17 +44,21 @@ export const SideMenu = () => {
         borderRight: "1px solid var(--gray-6)",
         padding: "var(--space-page-y) calc(var(--space-page-x) - 12px)",
         backgroundColor: "var(--gray-2)",
-        position: "relative"
+        position: "relative",
+        display: "flex",
+        flexDirection: "column"
       }}
     >
-      {/* Chats group container */}
-      <Box style={{ 
-        border: "1px solid var(--gray-6)", 
-        borderRadius: 8, 
-        overflow: "hidden", 
-        backgroundColor: "var(--gray-3)", 
-        marginBottom: 8
-      }}>
+      {/* Main content area */}
+      <Box style={{ flex: 1 }}>
+        {/* Chats group container */}
+        <Box style={{ 
+          border: "1px solid var(--gray-6)", 
+          borderRadius: 8, 
+          overflow: "hidden", 
+          backgroundColor: "var(--gray-3)", 
+          marginBottom: 8
+        }}>
         {/* Header row */}
         <Flex align="center" justify="between" style={{ padding: "6px 8px" }}>
           <Flex align="center" gap="2">
@@ -178,6 +182,21 @@ export const SideMenu = () => {
           <AeonsList />
         )}
       </Box>
+      </Box>
+
+      {/* Settings button at bottom */}
+      <Flex justify="center" align="center" style={{ marginTop: "auto", paddingTop: 8 }}>
+        <Button
+          variant="ghost"
+          size="2"
+          onClick={() => dispatch(setView('settings'))}
+        >
+          <Button variant="outline" size="2" style={{ width: "100%", justifyContent: "center" }}>
+            <Settings size={16} />
+            <Text size="2">Settings</Text>
+          </Button>
+        </Button>
+      </Flex>
       
       {/* Right edge resizer gutter */}
       <Box
