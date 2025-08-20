@@ -59,7 +59,7 @@ export const HeaderActions = () => {
           </DropdownMenu.Item>
           
           <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
-          
+
           <DropdownMenu.Item onSelect={handleClearMessages} style={{ color: 'var(--red-11)' }}>
             <Trash2 size={14} style={{ marginRight: '8px' }} />
             Clear Chat

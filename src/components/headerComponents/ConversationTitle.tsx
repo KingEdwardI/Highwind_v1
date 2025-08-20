@@ -1,6 +1,6 @@
 // Editable conversation title component
 
-import { Text, TextField } from "@radix-ui/themes";
+import { Box, Text, TextField } from "@radix-ui/themes";
 import { useState, useRef, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { renameConversation } from "../../store/chatSlice";
@@ -46,7 +46,7 @@ export const ConversationTitle = () => {
     setEditTitle(currentConversation?.title || "");
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       handleSaveRename();
     } else if (e.key === 'Escape') {
@@ -72,32 +72,86 @@ export const ConversationTitle = () => {
   }
 
   return (
-    <Text
-      size="3"
-      weight="medium"
+    <Box
       style={{
+        position: "relative",
         cursor: currentConversation ? "pointer" : "default",
         padding: "8px 12px",
-        borderRadius: "4px",
-        transition: "background-color 120ms ease",
+        borderRadius: "6px",
+        transition: "all 200ms cubic-bezier(0.4, 0, 0.2, 1)",
         minWidth: "200px",
         maxWidth: "400px",
         overflow: "hidden",
         textOverflow: "ellipsis",
-        whiteSpace: "nowrap"
+        whiteSpace: "nowrap",
+        border: "1px solid transparent",
+        background: "transparent"
       }}
       onClick={handleStartEdit}
       title={currentConversation ? "Click to edit conversation title" : undefined}
       onMouseEnter={(e) => {
         if (currentConversation) {
-          e.currentTarget.style.backgroundColor = "var(--gray-3)";
+          e.currentTarget.style.background = "var(--gray-3)";
+          e.currentTarget.style.borderColor = "var(--gray-6)";
+          e.currentTarget.style.transform = "translateY(-1px)";
         }
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.backgroundColor = "transparent";
+        e.currentTarget.style.background = "transparent";
+        e.currentTarget.style.borderColor = "transparent";
+        e.currentTarget.style.transform = "translateY(0)";
       }}
     >
-      {displayTitle}
-    </Text>
+      <Text
+        size="3"
+        weight="bold"
+        style={{
+          color: "var(--gray-12)",
+          letterSpacing: "-0.01em",
+          lineHeight: 1.4
+        }}
+      >
+        {displayTitle}
+      </Text>
+      
+      {/* Custom underline with gradient */}
+      <Box
+        style={{
+          position: "absolute",
+          bottom: "6px",
+          left: "12px",
+          right: "12px",
+          height: "2px",
+          background: "linear-gradient(90deg, var(--gray-8) 0%, var(--gray-6) 50%, var(--gray-8) 100%)",
+          borderRadius: "1px",
+          opacity: currentConversation ? 0.8 : 0.4,
+          transition: "opacity 200ms ease"
+        }}
+      />
+      
+      {/* Subtle glow on hover */}
+      {currentConversation && (
+        <Box
+          style={{
+            position: "absolute",
+            bottom: "6px",
+            left: "12px",
+            right: "12px",
+            height: "2px",
+            background: "linear-gradient(90deg, var(--blue-8) 0%, var(--blue-6) 50%, var(--blue-8) 100%)",
+            borderRadius: "1px",
+            opacity: 0,
+            filter: "blur(1px)",
+            transition: "opacity 200ms ease"
+          }}
+          onMouseEnter={(e: React.MouseEvent<HTMLDivElement>) => {
+            e.currentTarget.style.opacity = "0.6";
+          }}
+          onMouseLeave={(e: React.MouseEvent<HTMLDivElement>) => {
+            e.currentTarget.style.opacity = "0";
+          }}
+        />
+      )}
+    </Box>
   );
 };

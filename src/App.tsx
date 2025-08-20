@@ -22,6 +22,7 @@ function AppContent() {
     toolDescription?: string;
     resolve: (granted: boolean) => void;
   } | null>(null);
+  const [crashNow, setCrashNow] = useState(false);
   
   const dispatch = useAppDispatch();
   const currentConversationId = useAppSelector(state => state.chat.currentConversationId);
@@ -36,6 +37,18 @@ function AppContent() {
     setPermissionHandler((toolName, description) => new Promise<boolean>((resolve) => {
       setPermissionRequest({ toolName, toolDescription: description, resolve });
     }));
+  }, []);
+
+  // Dev hotkey: Ctrl+Shift+F7 to intentionally crash the UI
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'F7' || e.code === 'F7')) {
+        e.preventDefault();
+        if (import.meta.env.DEV) setCrashNow(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const handleHeaderSelection = (value: string) => {
@@ -59,6 +72,11 @@ function AppContent() {
       setPermissionRequest(null);
     }
   };
+
+  // Throw during render when requested (dev only)
+  if (import.meta.env.DEV && crashNow) {
+    throw new Error('Intentional crash via Ctrl+Shift+F7');
+  }
 
   return (
     <Theme appearance="dark" scaling="90%" accentColor="green" grayColor="slate">

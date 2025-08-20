@@ -46,6 +46,8 @@ export const createThemeCSS = () => {
     'green-12': colors.pastel.cotton,
   });
 
+  // (Using Radix default red scale)
+
   // Set custom font family for Radix Theme
   setCSSProperties(root, {
     'font-family': "'Fira Code', 'SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', monospace"

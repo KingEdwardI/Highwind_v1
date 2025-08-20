@@ -82,7 +82,10 @@ export const devSlice = createSlice({
         ...current,
         ...patch,
         // Deep merge for nested objects
+        enabledTools: { ...current.enabledTools, ...(patch.enabledTools || {}) },
+        permissions: { ...current.permissions, ...(patch.permissions || {}) },
         defaults: { ...current.defaults, ...(patch.defaults || {}) },
+        modelParams: { ...current.modelParams, ...(patch.modelParams || {}) },
         allowlist: { ...current.allowlist, ...(patch.allowlist || {}) },
       };
     },

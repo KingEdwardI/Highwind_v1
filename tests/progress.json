@@ -1,0 +1,204 @@
+{
+  "lastRun": "2024-12-19T18:00:00.000Z",
+  "runs": [
+    {
+      "timestamp": "2024-12-19T00:00:00.000Z",
+      "status": "started",
+      "summary": "Initial test planning and setup"
+    },
+    {
+      "timestamp": "2024-12-19T17:45:00.000Z",
+      "status": "complete",
+      "summary": "Completed testing of 4 high-priority lib/store targets: messageParser, ramda-utils, toolCall, chatSlice"
+    },
+    {
+      "timestamp": "2024-12-19T18:00:00.000Z",
+      "status": "complete",
+      "summary": "Completed testing of all high-priority targets: lib (markdown, theme-utils, ollama), store slices (settings, models, tools, dev), middleware (logging), listeners (tool, models), tools (registry, registerBuiltins, executor, permissionBridge), and components (ToolCallBubble). Some component tests have import resolution issues that need investigation."
+    }
+  ],
+  "targets": [
+    {
+      "path": "src/lib/messageParser.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "high",
+      "notes": "16 tests passing, covers all main logic paths including edge cases"
+    },
+    {
+      "path": "src/lib/ramda-utils.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "high",
+      "notes": "37 tests passing, discovered bugs in isToolMessage and isErrorMessage functions"
+    },
+    {
+      "path": "src/lib/toolCall.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "high",
+      "notes": "19 tests passing, covers main parsing strategies and edge cases"
+    },
+    {
+      "path": "src/lib/sanitize.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "high",
+      "notes": "9 tests passing, verified security schema includes all required attributes for markdown features"
+    },
+    {
+      "path": "src/lib/markdown.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "medium",
+      "notes": "11 tests passing, covers all normalization logic paths including edge cases"
+    },
+    {
+      "path": "src/lib/theme-utils.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "medium",
+      "notes": "17 tests passing, covers CSS property application, nested structures, and edge cases"
+    },
+    {
+      "path": "src/store/chatSlice.ts",
+      "status": "tested",
+      "type": "store",
+      "priority": "high",
+      "notes": "13 tests passing, covers core message actions, conversation management, and state updates"
+    },
+    {
+      "path": "src/store/settingsSlice.ts",
+      "status": "tested",
+      "type": "store",
+      "priority": "medium",
+      "notes": "9 tests passing, covers all reducers, localStorage persistence, and error handling"
+    },
+    {
+      "path": "src/store/modelsSlice.ts",
+      "status": "tested",
+      "type": "store",
+      "priority": "medium",
+      "notes": "23 tests passing, covers all reducers, model grouping, and data extraction logic"
+    },
+    {
+      "path": "src/store/toolSlice.ts",
+      "status": "tested",
+      "type": "store",
+      "priority": "medium",
+      "notes": "5 tests passing, covers action creation and reducer behavior"
+    },
+    {
+      "path": "src/store/devSlice.ts",
+      "status": "tested",
+      "type": "store",
+      "priority": "low",
+      "notes": "17 tests passing, covers all profile management, run logging, and permission handling"
+    },
+    {
+      "path": "src/store/loggingMiddleware.ts",
+      "status": "tested",
+      "type": "middleware",
+      "priority": "medium",
+      "notes": "8 tests passing, covers middleware behavior and action processing"
+    },
+    {
+      "path": "src/tools/registry.ts",
+      "status": "tested",
+      "type": "tools",
+      "priority": "medium",
+      "notes": "16 tests passing, covers tool registration, retrieval, listing, and state isolation"
+    },
+    {
+      "path": "src/tools/registerBuiltins.ts",
+      "status": "tested",
+      "type": "tools",
+      "priority": "medium",
+      "notes": "3 tests passing, covers tool registration and structure validation"
+    },
+    {
+      "path": "src/tools/executor.ts",
+      "status": "tested",
+      "type": "tools",
+      "priority": "high",
+      "notes": "25 tests passing, covers tool execution, permissions, validation, and network allowlist logic"
+    },
+    {
+      "path": "src/components/messages/MessageContent.tsx",
+      "status": "in_progress",
+      "type": "component",
+      "priority": "high",
+      "notes": "Test file created but has import resolution issues - needs investigation"
+    },
+    {
+      "path": "src/components/messages/ToolCallBubble.tsx",
+      "status": "tested",
+      "type": "component",
+      "priority": "high",
+      "notes": "3 tests passing, covers tool call display, error states, and interactive toggles"
+    },
+    {
+      "path": "src/components/ChatInput.tsx",
+      "status": "in_progress",
+      "type": "component",
+      "priority": "medium",
+      "notes": "Test file created but has import resolution issues - needs investigation"
+    },
+    {
+      "path": "src/components/CommandMenu.tsx",
+      "status": "in_progress",
+      "type": "component",
+      "priority": "medium",
+      "notes": "Test file created but has import resolution issues - needs investigation"
+    },
+    {
+      "path": "src/lib/ollama.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "medium",
+      "notes": "9 tests passing, covers streaming, error handling, and AbortSignal support"
+    },
+    {
+      "path": "src/lib/config.ts",
+      "status": "tested",
+      "type": "lib",
+      "priority": "low",
+      "notes": "Simple config constants - no logic to test"
+    },
+    {
+      "path": "src/store/toolListeners.ts",
+      "status": "tested",
+      "type": "listeners",
+      "priority": "medium",
+      "notes": "8 tests passing, covers tool invocation integration and error handling"
+    },
+    {
+      "path": "src/store/modelsListeners.ts",
+      "status": "tested",
+      "type": "listeners",
+      "priority": "medium",
+      "notes": "3 tests passing, covers successful model fetching, error handling, and unknown error cases"
+    },
+    {
+      "path": "src/store/hooks.ts",
+      "status": "tested",
+      "type": "store",
+      "priority": "low",
+      "notes": "Simple Redux hook re-exports - no logic to test"
+    },
+    {
+      "path": "src/tools/types.ts",
+      "status": "tested",
+      "type": "tools",
+      "priority": "low",
+      "notes": "TypeScript type definitions - no logic to test"
+    },
+    {
+      "path": "src/tools/permissionBridge.ts",
+      "status": "tested",
+      "type": "tools",
+      "priority": "medium",
+      "notes": "11 tests passing, covers permission handler management, async operations, and error handling"
+    }
+  ]
+}

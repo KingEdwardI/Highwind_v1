@@ -22,4 +22,9 @@ export const listToolDefs = (): RegisteredTool[] => {
   return Array.from(toolRegistry.values());
 };
 
+// For testing purposes only
+export const clearRegistry = () => {
+  toolRegistry.clear();
+};
+
 

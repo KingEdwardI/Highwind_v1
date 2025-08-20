@@ -65,11 +65,18 @@ export const ToolCallBubble = ({
   const StatusIcon = getStatusIcon(status);
   const statusColor = getStatusColor(status);
   
-  const hasArgs = args && (
-    (typeof args === 'object' && Object.keys(args).length > 0) ||
-    (Array.isArray(args) && args.length > 0) ||
-    (typeof args !== 'object')
-  );
+  const hasArgs: boolean = (() => {
+    if (args === null || args === undefined) return false;
+    if (typeof args === 'object') {
+      if (Array.isArray(args)) return args.length > 0;
+      try {
+        return Object.keys(args as Record<string, unknown>).length > 0;
+      } catch {
+        return true;
+      }
+    }
+    return true;
+  })();
 
   // Format compact result preview
   const getResultPreview = () => {
@@ -104,7 +111,9 @@ export const ToolCallBubble = ({
           {/* Compact args preview */}
           {hasArgs && !expanded && (
             <Text size="1" color="gray" style={{ fontFamily: 'monospace' }}>
-              ({typeof args === 'object' ? Object.keys(args).join(', ') : String(args).substring(0, 20)})
+              ({typeof args === 'object' && args !== null
+                ? Object.keys(args as Record<string, unknown>).join(', ')
+                : String(args).substring(0, 20)})
             </Text>
           )}
 
@@ -173,24 +182,28 @@ export const ToolCallBubble = ({
                       <Text size="1" color="red" style={{ display: 'block', marginTop: '4px' }}>
                         {error.message}
                       </Text>
-                      {error.details && (
-                        <Code
-                          size="1"
-                          style={{
-                            display: 'block',
-                            marginTop: '4px',
-                            padding: '6px',
-                            borderRadius: '4px',
-                            background: 'var(--gray-2)',
-                            whiteSpace: 'pre-wrap',
-                            wordBreak: 'break-word',
-                            fontSize: '11px',
-                            lineHeight: 1.4
-                          }}
-                        >
-                          {typeof error.details === 'object' ? JSON.stringify(error.details, null, 2) : String(error.details)}
-                        </Code>
-                      )}
+                      {(() => {
+                        const details = error.details;
+                        const show = details !== undefined && details !== null;
+                        return show ? (
+                          <Code
+                            size="1"
+                            style={{
+                              display: 'block',
+                              marginTop: '4px',
+                              padding: '6px',
+                              borderRadius: '4px',
+                              background: 'var(--gray-2)',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                              fontSize: '11px',
+                              lineHeight: 1.4
+                            }}
+                          >
+                            {typeof details === 'object' ? JSON.stringify(details, null, 2) : String(details)}
+                          </Code>
+                        ) : null;
+                      })()}
                     </Box>
                   ) : (
                     <Code
@@ -207,7 +220,9 @@ export const ToolCallBubble = ({
                         lineHeight: 1.4
                       }}
                     >
-                      {typeof result === 'object' ? JSON.stringify(result, null, 2) : String(result)}
+                      {typeof result === 'object' && result !== null
+                        ? JSON.stringify(result, null, 2)
+                        : String(result)}
                     </Code>
                   )}
                 </Box>
