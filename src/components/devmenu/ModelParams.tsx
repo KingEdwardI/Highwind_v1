@@ -12,6 +12,7 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
   const dispatch = useAppDispatch();
   const devState = useAppSelector(state => state.dev);
   const chatState = useAppSelector(state => state.chat);
+  // Note: ollamaCapabilities available for future reasoning model detection
   
   const profile = devState.profiles[conversationId] || devState.globalDefaults;
   // Merge with global defaults to ensure all fields are defined (handles older persisted profiles)

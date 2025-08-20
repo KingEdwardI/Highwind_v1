@@ -7,7 +7,7 @@ import SectionCard from '../devmenu/SectionCard';
 export const AeonModelParams = ({ aeonId }: { aeonId: string }) => {
   const dispatch = useAppDispatch();
   const aeon = useAppSelector((s) => s.aeons.aeons[aeonId]);
-  const { ollamaCapabilities } = useAppSelector((s) => s.models);
+  // Note: ollamaCapabilities available for future reasoning model detection
   if (!aeon) return null;
   
   // Add null checks and fallback values
