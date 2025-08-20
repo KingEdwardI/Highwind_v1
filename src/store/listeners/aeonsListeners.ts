@@ -1,4 +1,5 @@
-import { createConversation, insertSystemMessage, setSelectedModel, attachAeonToConversation, markConversationAeonModified } from '../chatSlice';
+import { createConversation, insertSystemMessage, setSelectedModel, attachAeonToConversation, markConversationAeonModified, renameConversation } from '../chatSlice';
+import { setView } from '../uiSlice';
 import { startChatFromAeon, type Aeon, createAeon, updateAeon, deleteAeon, resetAeonToDefaults } from '../aeonsSlice';
 import { setProfile, setToolEnabled, setToolPermission, updateDefaults, updateModelParams, updateAllowlist } from '../devSlice';
 import type { RootState } from '../index';
@@ -18,6 +19,14 @@ export const startChatFromAeonListener = {
     const afterCreate = listenerApi.getState() as RootState;
     const convId = afterCreate.chat.currentConversationId;
     if (!convId) return;
+
+    // Prefix title with Aeon icon if present
+    const iconPrefix = (aeon.icon && aeon.icon.trim().length > 0) ? `${aeon.icon.trim()} ` : '';
+    const titled = `${iconPrefix}${new Date().toISOString()}`;
+    listenerApi.dispatch(renameConversation({ id: convId, title: titled }));
+
+    // Ensure UI switches to chat view
+    listenerApi.dispatch(setView('chat'));
 
     // Copy dev profile
     listenerApi.dispatch(setProfile({ conversationId: convId, profile: JSON.parse(JSON.stringify(aeon.profile)) }));

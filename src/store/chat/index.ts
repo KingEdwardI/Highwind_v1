@@ -21,6 +21,7 @@ export const {
   pushRawChunk,
   updateMessageStatus,
   updateMessageMetrics,
+  setMessageToolCalls,
   setLoading, 
   setError, 
   clearMessages,
@@ -47,7 +48,6 @@ export const {
   devRemoveMessage
 } = chatSlice.actions;
 
-export default chatSlice.reducer;
 
 // Re-export types for convenience
 export type { Message, Conversation, ChatState } from './types';

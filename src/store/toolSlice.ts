@@ -35,6 +35,5 @@ export const toolSlice = createSlice({
 });
 
 export const { invokeTool } = toolSlice.actions;
-export default toolSlice.reducer;
 
 

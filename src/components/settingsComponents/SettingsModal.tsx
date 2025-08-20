@@ -26,6 +26,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     temperature: settings.chat.temperature,
     systemMessageEnabled: settings.chat.systemMessage.enabled,
     systemMessagePrompt: settings.chat.systemMessage.defaultPrompt,
+    storeRawChunks: false,
   });
 
   const handleSave = () => {
@@ -57,6 +58,7 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
       temperature: settings.chat.temperature,
       systemMessageEnabled: settings.chat.systemMessage.enabled,
       systemMessagePrompt: settings.chat.systemMessage.defaultPrompt,
+      storeRawChunks: false,
     });
     onClose();
   };
@@ -105,10 +107,12 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
           temperature={localSettings.temperature}
           systemMessageEnabled={localSettings.systemMessageEnabled}
           systemMessagePrompt={localSettings.systemMessagePrompt}
+          storeRawChunks={localSettings.storeRawChunks}
           onMaxTokensChange={(value) => setLocalSettings(prev => ({ ...prev, maxTokens: value }))}
           onTemperatureChange={(value) => setLocalSettings(prev => ({ ...prev, temperature: value }))}
           onSystemMessageEnabledChange={(value) => setLocalSettings(prev => ({ ...prev, systemMessageEnabled: value }))}
           onSystemMessagePromptChange={(value) => setLocalSettings(prev => ({ ...prev, systemMessagePrompt: value }))}
+          onStoreRawChunksChange={(value) => setLocalSettings(prev => ({ ...prev, storeRawChunks: value }))}
         />
 
         <Flex gap="3" mt="5" justify="end">

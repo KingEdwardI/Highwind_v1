@@ -9,13 +9,15 @@ import { StatusBar } from "./components/StatusBar";
 import { MessagesView } from "./components/messages/MessagesView";
 import { ChatInput } from "./components/ChatInput";
 import { AeonEditor } from "./components/aeonEditor";
-import PermissionDialog from "./components/PermissionDialog";
+import { PermissionDialog } from "./components/PermissionDialog";
 import { store } from "./store";
 import { createThemeCSS } from "./theme";
 // Note: theme-quarantined.ts contains improved Radix alpha mappings if needed
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { markPermissionAsked } from "./store/devSlice";
 import { setPermissionHandler } from "./tools/permissionBridge";
+import { StateInspector } from "./components/xray/StateInspector";
+import { XRayKeyboardShortcuts } from "./components/xray/XRayKeyboardShortcuts";
 
 function AppContent() {
   const [permissionRequest, setPermissionRequest] = useState<{
@@ -144,11 +146,15 @@ function AppContent() {
           onDecision={handlePermissionDecision}
         />
       )}
+      
+      {/* X-Ray State Inspector */}
+      <StateInspector />
+      <XRayKeyboardShortcuts />
     </Theme>
   );
 }
 
-function App() {
+export function App() {
   return (
     <Provider store={store}>
       <AppContent />
@@ -156,4 +162,4 @@ function App() {
   );
 }
 
-export default App;
+export {};

@@ -21,6 +21,15 @@ export const AeonBasics = ({ aeonId }: { aeonId: string }) => {
               placeholder="Enter a name for this Aeon"
             />
           </Flex>
+
+          <Flex direction="column" gap="1">
+            <Text size="2" weight="medium">Icon</Text>
+            <TextField.Root
+              value={aeon.icon || ''}
+              onChange={(e) => dispatch(updateAeon({ id: aeonId, changes: { icon: e.target.value } }))}
+              placeholder="Optional (emoji or short text, e.g. 🚀 or AGI)"
+            />
+          </Flex>
           
           <Flex direction="column" gap="2">
             <Text size="2" weight="medium">Description</Text>

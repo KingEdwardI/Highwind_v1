@@ -17,7 +17,7 @@ interface PermissionDialogProps {
   onDecision: (granted: boolean, rememberChoice: boolean) => void;
 }
 
-const PermissionDialog = ({ isOpen, toolName, toolDescription, onDecision }: PermissionDialogProps) => {
+export const PermissionDialog = ({ isOpen, toolName, toolDescription, onDecision }: PermissionDialogProps) => {
   const [rememberChoice, setRememberChoice] = useState(false);
 
   const handleAllow = () => {
@@ -92,4 +92,3 @@ const PermissionDialog = ({ isOpen, toolName, toolDescription, onDecision }: Per
   );
 };
 
-export default PermissionDialog;

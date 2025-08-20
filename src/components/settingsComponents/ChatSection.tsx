@@ -7,10 +7,12 @@ interface ChatSectionProps {
   temperature: number;
   systemMessageEnabled: boolean;
   systemMessagePrompt: string;
+  storeRawChunks: boolean;
   onMaxTokensChange: (value: number) => void;
   onTemperatureChange: (value: number) => void;
   onSystemMessageEnabledChange: (value: boolean) => void;
   onSystemMessagePromptChange: (value: string) => void;
+  onStoreRawChunksChange: (value: boolean) => void;
 }
 
 export const ChatSection = ({
@@ -18,10 +20,12 @@ export const ChatSection = ({
   temperature,
   systemMessageEnabled,
   systemMessagePrompt,
+  storeRawChunks,
   onMaxTokensChange,
   onTemperatureChange,
   onSystemMessageEnabledChange,
-  onSystemMessagePromptChange
+  onSystemMessagePromptChange,
+  onStoreRawChunksChange
 }: ChatSectionProps) => {
   return (
     <Box>
@@ -86,6 +90,21 @@ export const ChatSection = ({
             style={{ minHeight: '80px' }}
           />
         )}
+      </Box>
+      
+      <Box style={{ marginTop: '16px' }}>
+        <Flex justify="between" align="center" style={{ marginBottom: '8px' }}>
+          <Box>
+            <Text size="2" weight="medium">Store Raw Streaming Chunks</Text>
+            <Text size="1" color="gray" style={{ display: 'block' }}>
+              Store detailed streaming data for debugging (increases storage usage)
+            </Text>
+          </Box>
+          <Switch
+            checked={storeRawChunks}
+            onCheckedChange={onStoreRawChunksChange}
+          />
+        </Flex>
       </Box>
     </Box>
   );

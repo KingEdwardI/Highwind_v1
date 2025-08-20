@@ -3,6 +3,7 @@
 import { PayloadAction } from '@reduxjs/toolkit';
 import * as R from 'ramda';
 import type { ChatState, Message, Conversation } from './types';
+import type { DetectedToolCall } from '../../lib/toolCall';
 
 // Helper function to sync current state to conversation
 const syncToConversation = (state: ChatState) => {
@@ -28,6 +29,14 @@ export const messageActions = {
     if (action.payload.tokens) {
       state.totalTokens += action.payload.tokens;
     }
+    syncToConversation(state);
+  },
+
+  setMessageToolCalls: (state: ChatState, action: PayloadAction<{ id: string; toolCalls: DetectedToolCall[] }>) => {
+    const { id, toolCalls } = action.payload;
+    state.messages = state.messages.map((msg) =>
+      msg.id === id ? { ...msg, toolCalls } : msg
+    );
     syncToConversation(state);
   },
 
@@ -154,7 +163,7 @@ export const conversationActions = {
     // Create new conversation
     const newConversation: Conversation = {
       id: conversationId,
-      title: new Date().toLocaleString(), // timestamp as title for now
+      title: new Date().toISOString(), // keep ISO; UI can format
       messages: [],
       createdAt: now,
       lastActivity: now,
@@ -300,7 +309,7 @@ export const conversationActions = {
     // Create new conversation
     const newConversation: Conversation = {
       id: conversationId,
-      title: new Date().toLocaleString(),
+      title: new Date().toISOString(),
       messages: [],
       createdAt: now,
       lastActivity: now,

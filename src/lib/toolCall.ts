@@ -52,7 +52,8 @@ export const detectToolCalls = (input: string | ParseInput): DetectedToolCall[] 
   if (text) {
     calls.push(...parsePipeDelimitedCalls(text));
     calls.push(...parseXMLToolCalls(text));
-    calls.push(...parseFunctionCallSyntax(text));
+    // Disabled: plain function-call syntax (e.g., name(args)) to avoid false positives
+    // when users write normal code. Other explicit formats remain enabled.
     calls.push(...parseJSONFunctionCalls(text));
     calls.push(...parseBracketNotation(text));
     calls.push(...parseAtMentionStyle(text));

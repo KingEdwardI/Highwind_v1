@@ -119,14 +119,8 @@ describe('toolCall', () => {
       });
     });
 
-    it('handles function call syntax', () => {
-      const result = detectToolCalls('function_name(arg1, arg2)');
-      expect(result).toHaveLength(1);
-      expect(result[0]).toMatchObject({
-        name: 'function_name',
-        format: 'function-call'
-      });
-    });
+    // function call syntax is intentionally not treated as a tool call to avoid false positives
+    // when users write regular code. This test has been removed accordingly.
 
     it('handles JSON function calls', () => {
       // This format might not be implemented yet

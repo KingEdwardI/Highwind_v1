@@ -6,6 +6,7 @@ export {
   pushRawChunk,
   updateMessageStatus,
   updateMessageMetrics,
+  setMessageToolCalls,
   setLoading, 
   setError, 
   clearMessages,
@@ -32,5 +33,5 @@ export {
   devRemoveMessage
 } from './chat';
 
-export { default } from './chat';
+// no default export; use named exports
 export type { Message, Conversation, ChatState } from './chat';

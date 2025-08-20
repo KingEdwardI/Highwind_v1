@@ -1,4 +1,4 @@
-import { Box, Text, TextField, Flex, Button } from '@radix-ui/themes';
+import { Box, Text, Flex, Button, Slider, TextField } from '@radix-ui/themes';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { updateModelParams, resetModelParams } from '../../store/devSlice';
 import SectionCard from './SectionCard';
@@ -12,7 +12,12 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
   const devState = useAppSelector(state => state.dev);
   
   const profile = devState.profiles[conversationId] || devState.globalDefaults;
-  const { temperature, maxTokens, topP, topK } = profile.modelParams;
+  // Merge with global defaults to ensure all fields are defined (handles older persisted profiles)
+  const mergedParams = {
+    ...devState.globalDefaults.modelParams,
+    ...(profile.modelParams || {}),
+  };
+  const { temperature, maxTokens, topP, topK } = mergedParams;
 
   const handleMaxTokensChange = (value: number) => {
     dispatch(updateModelParams({ conversationId, modelParams: { maxTokens: value } }));
@@ -35,12 +40,18 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
       <Flex direction="column" gap="3">
         <Flex align="center" justify="between" gap="3">
           <Text size="2" style={{ width: 140 }}>Max Tokens</Text>
-          <TextField.Root 
-            type="number" 
-            size="1" 
-            value={maxTokens.toString()} 
-            onChange={(e) => handleMaxTokensChange(parseInt(e.target.value) || 0)} 
-            style={{ width: 96 }} 
+          <TextField.Root
+            type="number"
+            size="1"
+            value={String(maxTokens)}
+            onChange={(e) => {
+              const parsed = parseInt(e.target.value, 10);
+              const clamped = Number.isFinite(parsed)
+                ? Math.max(1, Math.min(1_000_000, parsed))
+                : devState.globalDefaults.modelParams.maxTokens;
+              handleMaxTokensChange(clamped);
+            }}
+            style={{ width: 96 }}
             min="1"
             max="4000"
           />
@@ -51,14 +62,12 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
             <Text size="2" style={{ width: 140 }}>Temperature</Text>
             <Text size="2" style={{ width: 96, textAlign: 'center' }}>{temperature}</Text>
           </Flex>
-          <input
-            type="range"
-            min="0"
-            max="2"
-            step="0.1"
-            value={temperature}
-            onChange={(e) => handleTemperatureChange(parseFloat(e.target.value))}
-            style={{ width: '100%' }}
+          <Slider
+            value={[temperature]}
+            onValueChange={([v]) => handleTemperatureChange(parseFloat(v.toFixed(1)))}
+            min={0}
+            max={2}
+            step={0.1}
           />
           <Text size="1" color="gray" style={{ textAlign: 'center' }}>
             Creativity level (0 = focused, 2 = creative)
@@ -70,14 +79,12 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
             <Text size="2" style={{ width: 140 }}>Top P</Text>
             <Text size="2" style={{ width: 96, textAlign: 'center' }}>{topP}</Text>
           </Flex>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={topP}
-            onChange={(e) => handleTopPChange(parseFloat(e.target.value))}
-            style={{ width: '100%' }}
+          <Slider
+            value={[topP]}
+            onValueChange={([v]) => handleTopPChange(parseFloat(v.toFixed(2)))}
+            min={0}
+            max={1}
+            step={0.05}
           />
           <Text size="1" color="gray" style={{ textAlign: 'center' }}>
             Nucleus sampling (0 = deterministic, 1 = diverse)
@@ -89,14 +96,12 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
             <Text size="2" style={{ width: 140 }}>Top K</Text>
             <Text size="2" style={{ width: 96, textAlign: 'center' }}>{topK}</Text>
           </Flex>
-          <input
-            type="range"
-            min="1"
-            max="100"
-            step="1"
-            value={topK}
-            onChange={(e) => handleTopKChange(parseInt(e.target.value))}
-            style={{ width: '100%' }}
+          <Slider
+            value={[topK]}
+            onValueChange={([v]) => handleTopKChange(Math.round(v))}
+            min={1}
+            max={100}
+            step={1}
           />
           <Text size="1" color="gray" style={{ textAlign: 'center' }}>
             Top-k sampling (1 = greedy, 100 = diverse)

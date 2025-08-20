@@ -6,7 +6,7 @@ import { setToolEnabled, setToolPermission, updateDefaults, type Permission } fr
 import ToolsList from './ToolsList';
 import RunnerGuards from './RunnerGuards';
 import ConversationInspector from './ConversationInspector';
-import RecentRuns from './RecentRuns';
+import { RecentRuns } from './RecentRuns';
 import ModelParams from './ModelParams';
 
 type DevMenuNewProps = {
@@ -174,4 +174,4 @@ const DevMenuNew = ({ isOpen, onClose }: DevMenuNewProps) => {
   );
 };
 
-export default DevMenuNew;
+export { DevMenuNew };

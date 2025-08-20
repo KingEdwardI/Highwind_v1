@@ -122,7 +122,6 @@ export const ChatInput = () => {
           value={message}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          disabled={isLoading || !!activeAbortId || !ollamaModels.includes(selectedModel)}
           style={{
             minHeight: "44px",
             resize: "none",

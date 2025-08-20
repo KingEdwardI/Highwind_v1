@@ -1,4 +1,5 @@
 import { Flex, Text } from "@radix-ui/themes";
+import { format, parseISO } from 'date-fns';
 
 type MessageMetaProps = {
   showTimestamps: boolean;
@@ -8,7 +9,7 @@ type MessageMetaProps = {
   kind?: 'chat' | 'tool' | 'system';
 };
 
-const formatTimestamp = (timestamp: string) => new Date(timestamp).toLocaleTimeString();
+const formatTimestamp = (timestamp: string) => format(parseISO(timestamp), 'p');
 const formatModelName = (model: string) => model.charAt(0).toUpperCase() + model.slice(1);
 
 export const MessageMeta = ({ showTimestamps, isUser, timestamp, model, kind }: MessageMetaProps) => {

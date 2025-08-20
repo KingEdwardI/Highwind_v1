@@ -225,4 +225,3 @@ export const {
   updateAllowlist,
 } = devSlice.actions;
 
-export default devSlice.reducer;

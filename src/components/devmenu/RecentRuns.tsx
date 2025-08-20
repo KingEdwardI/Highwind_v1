@@ -1,5 +1,6 @@
 import { Badge, Box, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import SectionCard from './SectionCard';
+import { format } from 'date-fns';
 
 type Run = { ok: boolean; name: string; ms: number; ts: number };
 
@@ -8,7 +9,7 @@ const formatDuration = (ms: number): string => {
   return `${(ms / 1000).toFixed(1)}s`;
 };
 
-const RecentRuns = ({ runs }: { runs: Run[] }) => {
+export const RecentRuns = ({ runs }: { runs: Run[] }) => {
   return (
     <SectionCard title="Recent Runs">
       {runs.length === 0 ? (
@@ -27,7 +28,7 @@ const RecentRuns = ({ runs }: { runs: Run[] }) => {
                   </Flex>
                   <Flex align="center" gap="3">
                     <Text size="1" color="gray" style={{ minWidth: 40, textAlign: 'right' }}>{formatDuration(run.ms)}</Text>
-                    <Text size="1" color="gray" style={{ minWidth: 80, textAlign: 'right' }}>{new Date(run.ts).toLocaleTimeString()}</Text>
+                    <Text size="1" color="gray" style={{ minWidth: 80, textAlign: 'right' }}>{format(run.ts, 'p')}</Text>
                   </Flex>
                 </Flex>
               ))}
@@ -38,7 +39,5 @@ const RecentRuns = ({ runs }: { runs: Run[] }) => {
     </SectionCard>
   );
 };
-
-export default RecentRuns;
 
 

@@ -3,6 +3,7 @@
 import type { Conversation, Message } from '../chat/types';
 import type { RootState } from '../index';
 import { sanitizeMessages, CONVERSATIONS_STORAGE_KEY } from './shared';
+import { StorageService, STORAGE_KEYS } from '../../services/storage';
 
 // Remove heavy/transient fields before persisting to localStorage
 const sanitizeConversationsForStorage = (conversations: Record<string, Conversation>): Record<string, Conversation> => {
@@ -17,17 +18,13 @@ const sanitizeConversationsForStorage = (conversations: Record<string, Conversat
 };
 
 export const saveConversationsToStorage = (conversations: Record<string, Conversation>) => {
-  try {
-    const sanitized = sanitizeConversationsForStorage(conversations);
-    localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(sanitized));
-  } catch (error) {
-    console.warn('Failed to persist conversations to localStorage:', error);
-  }
+  const sanitized = sanitizeConversationsForStorage(conversations);
+  StorageService.writeJSON(STORAGE_KEYS.conversations, sanitized);
 };
 
 const migrateOldMessages = (): Record<string, Conversation> => {
   try {
-    const oldMessages = localStorage.getItem('chat-messages');
+    const oldMessages = StorageService.driver.getItem('chat-messages');
     if (oldMessages) {
       const messages = JSON.parse(oldMessages);
       if (Array.isArray(messages) && messages.length > 0) {
@@ -35,7 +32,7 @@ const migrateOldMessages = (): Record<string, Conversation> => {
         const conversationId = Date.now().toString();
         const conversation: Conversation = {
           id: conversationId,
-          title: new Date().toLocaleString(),
+          title: new Date().toISOString(),
           messages: sanitizeMessages(messages as unknown[]) as unknown as Message[],
           createdAt: now,
           lastActivity: now,
@@ -47,7 +44,7 @@ const migrateOldMessages = (): Record<string, Conversation> => {
         };
         
         // Remove old data and save new format
-        localStorage.removeItem('chat-messages');
+        StorageService.remove('chat-messages');
         const conversations = { [conversationId]: conversation };
         saveConversationsToStorage(conversations);
         console.log('Migrated old chat messages to new conversation format');
@@ -62,7 +59,7 @@ const migrateOldMessages = (): Record<string, Conversation> => {
 
 export const loadConversationsFromStorage = (): Record<string, Conversation> => {
   try {
-    const stored = localStorage.getItem(CONVERSATIONS_STORAGE_KEY);
+    const stored = StorageService.driver.getItem(STORAGE_KEYS.conversations);
     if (stored) {
       const conversations = JSON.parse(stored);
       // Validate the structure and ensure all required fields exist
@@ -72,7 +69,7 @@ export const loadConversationsFromStorage = (): Record<string, Conversation> => 
         if (conversation && typeof conversation === 'object' && conversation.id && conversation.messages && Array.isArray(conversation.messages)) {
           validatedConversations[id] = {
             id: conversation.id as string,
-            title: (conversation.title as string) || new Date((conversation.createdAt as string) || Date.now()).toLocaleString(),
+            title: (conversation.title as string) || new Date((conversation.createdAt as string) || Date.now()).toISOString(),
             messages: sanitizeMessages(conversation.messages as unknown[] || []) as unknown as Message[],
             createdAt: (conversation.createdAt as string) || new Date().toISOString(),
             lastActivity: (conversation.lastActivity as string) || (conversation.createdAt as string) || new Date().toISOString(),

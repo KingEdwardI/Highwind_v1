@@ -1,0 +1,242 @@
+import { Box, Card, Flex, Text, Badge, Code } from "@radix-ui/themes";
+import * as Collapsible from '@radix-ui/react-collapsible';
+import { Wrench, Clock, AlertCircle, CheckCircle, ChevronDown, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { type Message } from "../../store/chatSlice";
+import { getTool } from "../../tools/registry";
+
+interface ToolXRayProps {
+  message: Message;
+}
+
+export const ToolXRay = ({ message }: ToolXRayProps) => {
+  const [expanded, setExpanded] = useState(false);
+  
+  // Parse tool message to extract details
+  const parseToolMessage = (text: string) => {
+    const successMatch = text.match(/^Tool ([\w_]+) → (.+)$/);
+    const errorMatch = text.match(/^Tool ([\w_]+) error → (.+)$/);
+    const failedMatch = text.match(/^Tool ([\w_]+) failed: (.+)$/);
+    
+    if (successMatch) {
+      const [, name, resultStr] = successMatch;
+      try {
+        const result = JSON.parse(resultStr);
+        return { name, result, error: null, status: 'success' as const };
+      } catch {
+        return { name, result: resultStr, error: null, status: 'success' as const };
+      }
+    } else if (errorMatch || failedMatch) {
+      const match = errorMatch || failedMatch;
+      const [, name, errorMsg] = match!;
+      return { name, result: null, error: errorMsg, status: 'failed' as const };
+    }
+    
+    return { name: 'unknown', result: text, error: null, status: 'unknown' as const };
+  };
+  
+  const { name, result, error, status } = parseToolMessage(message.text);
+  const tool = getTool(name);
+  
+  // Extract execution details from raw data
+  let duration: number | undefined;
+  let args: unknown = {};
+  let permission: string | undefined;
+  let dryRun = false;
+  
+  if (message.raw && Array.isArray(message.raw)) {
+    const aggregate = message.raw.find((r: any) => r?.aggregate);
+    if (aggregate && typeof aggregate === 'object' && 'summary' in aggregate) {
+      const summary = (aggregate as any).summary;
+      if (summary && typeof summary.totalDurationMs === 'number') {
+        duration = Math.round(summary.totalDurationMs);
+      }
+    }
+    
+    // Find tool invocation details
+    const toolData = message.raw.find((r: any) => r?.name === name);
+    if (toolData && typeof toolData === 'object') {
+      args = (toolData as any).args || {};
+      permission = (toolData as any).permission;
+      dryRun = (toolData as any).dryRun || false;
+    }
+  }
+  
+  const statusColor = status === 'success' ? 'green' : 
+                     status === 'failed' ? 'red' : 'gray';
+  const statusIcon = status === 'success' ? <CheckCircle size={14} /> :
+                    status === 'failed' ? <AlertCircle size={14} /> : <Wrench size={14} />;
+  
+  return (
+    <Box style={{ margin: '8px 0' }}>
+      <Flex 
+        align="center" 
+        gap="2" 
+        style={{ 
+          cursor: 'pointer',
+          padding: '8px',
+          background: 'var(--gray-2)',
+          borderRadius: '4px',
+          border: '1px solid var(--gray-4)',
+        }}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        <Wrench size={14} />
+        <Code size="2">{name}</Code>
+        {duration && (
+          <>
+            <Text size="1" color="gray">—</Text>
+            <Flex align="center" gap="1">
+              <Clock size={12} />
+              <Text size="1" color="gray">{duration}ms</Text>
+            </Flex>
+          </>
+        )}
+        <Text size="1" color="gray">—</Text>
+        <Flex align="center" gap="1">
+          {statusIcon}
+          <Badge size="1" color={statusColor}>{status}</Badge>
+        </Flex>
+        {dryRun && (
+          <Badge size="1" color="orange" variant="outline">DRY RUN</Badge>
+        )}
+      </Flex>
+      
+      <Collapsible.Root open={expanded}>
+        <Collapsible.Content>
+          <Card style={{ 
+            marginTop: '4px', 
+            marginLeft: '20px',
+            background: 'var(--gray-1)' 
+          }}>
+            <Flex direction="column" gap="3">
+              {/* Tool details */}
+              <Flex direction="column" gap="2">
+                <Text size="2" weight="bold">Tool Execution Details</Text>
+                <Box style={{ 
+                  display: 'grid', 
+                  gridTemplateColumns: 'auto 1fr', 
+                  gap: '8px',
+                  fontSize: '12px'
+                }}>
+                  <Text color="gray">Name:</Text>
+                  <Code size="1">{name}</Code>
+                  
+                  {tool && (
+                    <>
+                      <Text color="gray">Description:</Text>
+                      <Text size="1">{tool.description}</Text>
+                      
+                      {tool.category && (
+                        <>
+                          <Text color="gray">Category:</Text>
+                          <Badge size="1" color="gray">{tool.category}</Badge>
+                        </>
+                      )}
+                    </>
+                  )}
+                  
+                  <Text color="gray">Status:</Text>
+                  <Flex align="center" gap="1">
+                    {statusIcon}
+                    <Badge size="1" color={statusColor}>{status}</Badge>
+                  </Flex>
+                  
+                  {duration && (
+                    <>
+                      <Text color="gray">Duration:</Text>
+                      <Text>{duration}ms</Text>
+                    </>
+                  )}
+                  
+                  {permission && (
+                    <>
+                      <Text color="gray">Permission:</Text>
+                      <Badge size="1" color={permission === 'allow' ? 'green' : 'orange'}>
+                        {permission}
+                      </Badge>
+                    </>
+                  )}
+                  
+                  {dryRun && (
+                    <>
+                      <Text color="gray">Mode:</Text>
+                      <Badge size="1" color="orange">DRY RUN</Badge>
+                    </>
+                  )}
+                </Box>
+              </Flex>
+              
+              {/* Arguments */}
+              <Flex direction="column" gap="2">
+                <Text size="2" weight="bold">Arguments</Text>
+                <Box style={{ 
+                  background: 'var(--gray-2)',
+                  padding: '8px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  fontFamily: 'var(--font-family)',
+                  overflow: 'auto'
+                }}>
+                  <pre>{JSON.stringify(args, null, 2)}</pre>
+                </Box>
+              </Flex>
+              
+              {/* Result or Error */}
+              {status === 'success' && result !== null && (
+                <Flex direction="column" gap="2">
+                  <Text size="2" weight="bold">Result</Text>
+                  <Box style={{ 
+                    background: 'var(--green-2)',
+                    padding: '8px',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-family)',
+                    overflow: 'auto',
+                    maxHeight: '200px'
+                  }}>
+                    <pre>{typeof result === 'string' ? result : JSON.stringify(result, null, 2)}</pre>
+                  </Box>
+                </Flex>
+              )}
+              
+              {status === 'failed' && error && (
+                <Flex direction="column" gap="2">
+                  <Text size="2" weight="bold" color="red">Error</Text>
+                  <Box style={{ 
+                    background: 'var(--red-2)',
+                    padding: '8px',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-family)'
+                  }}>
+                    <Text>{error}</Text>
+                    {message.errorDetails ? (
+                      <Box style={{ marginTop: '8px' }}>
+                        <pre>{typeof message.errorDetails === 'string' 
+                          ? message.errorDetails 
+                          : JSON.stringify(message.errorDetails, null, 2)}</pre>
+                      </Box>
+                    ) : null}
+                  </Box>
+                </Flex>
+              )}
+              
+              {message.raw && Array.isArray(message.raw) && (
+                <Flex direction="column" gap="2">
+                  <Text size="2" weight="bold">Execution Timeline</Text>
+                  <Box style={{ fontSize: '11px' }}>
+                    <Text size="1" color="gray">
+                      Parse → Validate → Execute → Serialize
+                    </Text>
+                  </Box>
+                </Flex>
+              )}
+            </Flex>
+          </Card>
+        </Collapsible.Content>
+      </Collapsible.Root>
+    </Box>
+  );
+};

@@ -151,6 +151,5 @@ export const modelsSlice = createSlice({
 
 export const { requestOllamaModels, receiveOllamaModels, failOllamaModels, setOllamaModels } = modelsSlice.actions;
 
-export default modelsSlice.reducer;
 
 

@@ -1,6 +1,6 @@
 // Wrapper for the new DevMenu component
 
-import DevMenuNew from './devmenu/DevMenuNew';
+import { DevMenuNew } from './devmenu/DevMenuNew';
 
 export function ToolsModalNew({
   open,

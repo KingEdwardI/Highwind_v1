@@ -1,4 +1,5 @@
 // Chat-related TypeScript interfaces and types
+import type { DetectedToolCall } from '../../lib/toolCall';
 
 export interface Message {
   id: string;
@@ -12,6 +13,7 @@ export interface Message {
   responseTime?: number;
   raw?: unknown[]; // raw streamed chunks for debug/JSON view
   errorDetails?: unknown; // transient diagnostic info
+  toolCalls?: DetectedToolCall[]; // detected tool calls from the model
 }
 
 export interface Conversation {

@@ -4,6 +4,7 @@ import { createDefaultProfile, type DevProfile } from './devSlice';
 export type Aeon = {
   id: string;
   name: string;
+  icon?: string;
   description?: string;
   createdAt: string;
   updatedAt: string;
@@ -29,11 +30,12 @@ export const aeonsSlice = createSlice({
     createAeon: (state, action: PayloadAction<{ name?: string; model?: string } | undefined>) => {
       const now = new Date().toISOString();
       const id = Date.now().toString();
-      const name = action.payload?.name || `New Aeon ${new Date().toLocaleString()}`;
+      const name = action.payload?.name || `New Aeon ${new Date().toISOString()}`;
       const model = action.payload?.model || 'llama2';
       state.aeons[id] = {
         id,
         name,
+        icon: '',
         description: '',
         createdAt: now,
         updatedAt: now,
@@ -43,7 +45,7 @@ export const aeonsSlice = createSlice({
       };
       state.selectedAeonId = id;
     },
-    updateAeon: (state, action: PayloadAction<{ id: string; changes: Partial<Pick<Aeon, 'name' | 'description' | 'systemPrompt' | 'model' | 'profile'>> }>) => {
+    updateAeon: (state, action: PayloadAction<{ id: string; changes: Partial<Pick<Aeon, 'name' | 'icon' | 'description' | 'systemPrompt' | 'model' | 'profile'>> }>) => {
       const { id, changes } = action.payload;
       const current = state.aeons[id];
       if (!current) return;
@@ -83,8 +85,6 @@ export const aeonsSlice = createSlice({
 });
 
 export const { createAeon, updateAeon, deleteAeon, selectAeon, loadAeons, resetAeonToDefaults, startChatFromAeon } = aeonsSlice.actions;
-
-export default aeonsSlice.reducer;
 
 export type { DevProfile };
 

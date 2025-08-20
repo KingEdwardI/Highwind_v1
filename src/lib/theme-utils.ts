@@ -53,3 +53,53 @@ export const setCSSProperties = (root: HTMLElement, properties: Record<string, s
     })
   )(properties);
 };
+
+// Styles: bubble styles extraction to unify usage across components
+export type BubbleVariant = 'user' | 'assistant' | 'tool' | 'error' | 'system';
+
+export const createBubbleStyles = (variant: BubbleVariant): Record<string, string | number> => {
+  const base: Record<string, string | number> = {
+    maxWidth: '85%',
+    padding: '16px 20px 16px 24px',
+    borderRadius: '12px',
+    lineHeight: 1.5,
+    fontSize: '14px',
+  };
+
+  switch (variant) {
+    case 'user':
+      return {
+        ...base,
+        backgroundColor: 'var(--accent-9)',
+        color: 'var(--accent-contrast)'
+      };
+    case 'error':
+      return {
+        ...base,
+        backgroundColor: 'color-mix(in oklab, var(--red-4) 70%, transparent)',
+        color: 'var(--gray-12)',
+        border: '1px solid var(--red-7)'
+      };
+    case 'tool':
+      return {
+        ...base,
+        backgroundColor: 'var(--blue-4)',
+        color: 'var(--gray-12)',
+        border: '1px solid var(--blue-7)'
+      };
+    case 'system':
+      return {
+        ...base,
+        backgroundColor: 'var(--gray-3)',
+        color: 'var(--gray-12)',
+        border: '1px solid var(--gray-6)'
+      };
+    case 'assistant':
+    default:
+      return {
+        ...base,
+        backgroundColor: 'var(--gray-4)',
+        color: 'var(--gray-12)'
+      };
+  }
+};

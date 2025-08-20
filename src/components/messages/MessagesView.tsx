@@ -9,9 +9,14 @@ import { RawJsonPanel } from "./RawJsonPanel";
 import { StreamingCaret } from "./StreamingCaret";
 import { Message } from "../../store/chatSlice";
 import { MessageMeta } from "./MessageMeta";
-import { ToolCallBubble } from "./ToolCallBubble";
+import { ToolCallBubble } from "./ToolCallBubble.tsx";
 import { SystemPromptBubble } from "./SystemPromptBubble";
 import { getTool } from "../../tools/registry";
+import { FloatingFabs } from "./FloatingFabs";
+
+import { ToolXRay } from "../xray/ToolXRay";
+import { SystemPromptBubbleXRay } from "../xray/SystemPromptBubbleXRay.tsx";
+import { MessageDetailCard } from "../xray/MessageDetailCard";
 
 const EmptyState = () => (
   <Flex direction="column" align="center" justify="center" style={{ height: "100%", opacity: 0.6 }}>
@@ -31,6 +36,7 @@ const getProgressKey = (messages: Message[]) => {
 const MessagesView = () => {
   const { messages } = useAppSelector(state => state.chat);
   const { settings } = useAppSelector(state => state.settings);
+  const xrayMode = useAppSelector(state => state.ui.xrayMode);
 
   const scrollRootRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -76,6 +82,7 @@ const MessagesView = () => {
       position: 'relative'
     }}>
       <ScrollArea ref={scrollRootRef} scrollbars="vertical" type="auto" style={{ height: "100%", paddingRight: "var(--gutter-scrollbar)" }} className="chat-scroll">
+        {xrayMode.enabled && <SystemPromptBubbleXRay />}
         {messages.length === 0 ? (
           <EmptyState />
         ) : (
@@ -96,9 +103,14 @@ const MessagesView = () => {
                 />
 
                 {msg.kind === 'tool' ? (
-                  <ToolCallBubbleWrapper message={msg} />
+                  <>
+                    <ToolCallBubbleWrapper message={msg} />
+                    {xrayMode.enabled && <ToolXRay message={msg} />}
+                  </>
                 ) : msg.kind === 'system' ? (
                   <SystemPromptBubble content={msg.text} />
+                ) : xrayMode.enabled ? (
+                  <MessageDetailCard message={msg} />
                 ) : (
                   <MessageBubble variant={getVariantFromMessage(msg)} status={msg.status}>
                     {(!msg.isUser && msg.status === 'failed') && (
@@ -135,32 +147,7 @@ const MessagesView = () => {
       </ScrollArea>
       {/* FAB */}
       {/* Reuse the previous styling logic; export a FAB if we need it reusable */}
-      <Box
-        style={{
-          position: 'absolute',
-          right: 'calc(var(--gutter-scrollbar) + 12px)',
-          bottom: 12,
-          transition: 'opacity 160ms ease',
-          opacity: pinnedToBottom ? 0 : 0.9,
-          pointerEvents: pinnedToBottom ? 'none' : 'auto',
-          zIndex: 'var(--z-fab)'
-        }}
-      >
-        <button
-          aria-label="Scroll to latest"
-          onClick={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })}
-          style={{ 
-            borderRadius: 999, 
-            boxShadow: '0 6px 18px rgba(0,0,0,0.35)',
-            padding: 8,
-            background: 'var(--gray-4)',
-            color: 'var(--gray-12)',
-            border: '1px solid var(--gray-6)'
-          }}
-        >
-          <span style={{ fontSize: 12 }}>Jump to latest</span>
-        </button>
-      </Box>
+      <FloatingFabs bottomRef={bottomRef} pinnedToBottom={pinnedToBottom} />
     </Box>
   );
 };

@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import * as R from 'ramda';
+import { StorageService, STORAGE_KEYS } from '../services/storage';
 
 // Separate settings by category for clean organization
 export interface AppSettings {
@@ -26,6 +27,7 @@ export interface AppSettings {
       enabled: boolean;
       defaultPrompt: string;
     };
+    storeRawChunks?: boolean;
   };
 }
 
@@ -59,7 +61,7 @@ const defaultSettings: AppSettings = {
 // Load settings from localStorage with fallback
 const loadPersistedSettings = (): AppSettings => {
   try {
-    const stored = localStorage.getItem('highwind-settings');
+    const stored = StorageService.driver.getItem(STORAGE_KEYS.settings);
     if (!stored) return defaultSettings;
     
     const parsed = JSON.parse(stored);
@@ -73,11 +75,7 @@ const loadPersistedSettings = (): AppSettings => {
 
 // Persist settings to localStorage
 const persistSettings = (settings: AppSettings): void => {
-  try {
-    localStorage.setItem('highwind-settings', JSON.stringify(settings));
-  } catch (error) {
-    console.error('Failed to save settings to localStorage:', error);
-  }
+  StorageService.writeJSON(STORAGE_KEYS.settings, settings);
 };
 
 const initialState: SettingsState = {
@@ -132,4 +130,4 @@ export const {
   resetSettings,
 } = settingsSlice.actions;
 
-export default settingsSlice.reducer;
+// named export already declared above

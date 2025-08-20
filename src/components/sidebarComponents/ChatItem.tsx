@@ -1,6 +1,7 @@
 // Individual chat list item component with edit/delete functionality
 
 import { Box, Text, TextField, IconButton, Flex } from "@radix-ui/themes";
+import { format, parseISO, isValid as isValidDate } from 'date-fns';
 import { Edit3, Check, X } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useAppDispatch } from "../../store/hooks";
@@ -108,7 +109,20 @@ export const ChatItem = ({ conversation, isActive, onSwitch }: ChatItemProps) =>
               display: "block"
             }}
           >
-            {conversation.title}
+            {(() => {
+              // Support titles that may be prefixed with an emoji/icon followed by a space and an ISO timestamp
+              const raw = conversation.title;
+              const parts = raw.split(' ');
+              const maybeIcon = parts.length > 1 ? parts[0] : '';
+              const rest = parts.length > 1 ? parts.slice(1).join(' ') : raw;
+              try {
+                const date = parseISO(rest);
+                if (isValidDate(date)) {
+                  return `${maybeIcon ? maybeIcon + ' ' : ''}${format(date, 'PP p')}`;
+                }
+              } catch {}
+              return raw;
+            })()}
           </Text>
         )}
         {(!isEditing && conversation.aeonModified) && (

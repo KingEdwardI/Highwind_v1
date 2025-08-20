@@ -1,6 +1,6 @@
 // Message-related listeners - streaming, tool calls, and message handling
 
-import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, setMessageError } from '../chatSlice';
+import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, setMessageError, setMessageToolCalls } from '../chatSlice';
 import { chatStream, OllamaMessage } from '../../lib/ollama';
 import { listToolDefs } from '../../tools/registry';
 import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
@@ -106,17 +106,22 @@ export const addMessageListener = {
         onRawLine: (obj) => {
           lastRaw = obj;
           lineCount += 1;
-          listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: obj }));
+          // Only store raw chunks if the setting is enabled
+          if (state.settings?.settings?.chat?.storeRawChunks) {
+            listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: obj }));
+          }
         },
         onDone: (summary) => {
-          // Push a final aggregate chunk summarizing the stream
-          listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: {
-            aggregate: true,
-            provider: 'ollama',
-            lineCount,
-            last: lastRaw ?? null,
-            summary,
-          }}));
+          // Push a final aggregate chunk summarizing the stream (only if raw chunks are enabled)
+          if (state.settings?.settings?.chat?.storeRawChunks) {
+            listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: {
+              aggregate: true,
+              provider: 'ollama',
+              lineCount,
+              last: lastRaw ?? null,
+              summary,
+            }}));
+          }
           
           // Capture timing and token metrics
           const responseTime = Date.now() - startTime;
@@ -142,6 +147,8 @@ export const addMessageListener = {
           });
 
           if (hasItems(calls)) {
+            // Store detected tool calls on the assistant message for persistence/inspection
+            listenerApi.dispatch(setMessageToolCalls({ id: assistantId, toolCalls: calls }));
             console.log(`🔧 Detected ${calls.length} tool calls:`, calls.map(c => `${c.name} (${c.format})`));
             let seq = 0;
             for (const call of calls) {
