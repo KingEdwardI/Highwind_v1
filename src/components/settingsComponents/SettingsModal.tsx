@@ -1,6 +1,6 @@
 // Main settings modal wrapper component
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, Button, Flex, Heading, Separator } from '@radix-ui/themes';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { updateCredentials, updateAppearance, updateChatSettings } from '../../store/settingsSlice';
@@ -29,6 +29,21 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
     systemMessagePrompt: settings.chat.systemMessage.defaultPrompt,
     storeRawChunks: false,
   });
+
+  // Sync local state when settings change (e.g., loaded from localStorage)
+  useEffect(() => {
+    setLocalSettings({
+      openaiApiKey: settings.credentials.openaiApiKey,
+      anthropicApiKey: settings.credentials.anthropicApiKey,
+      autoScroll: settings.appearance.autoScroll,
+      showTimestamps: settings.appearance.showTimestamps,
+      maxTokens: settings.chat.maxTokens,
+      temperature: settings.chat.temperature,
+      systemMessageEnabled: settings.chat.systemMessage.enabled,
+      systemMessagePrompt: settings.chat.systemMessage.defaultPrompt,
+      storeRawChunks: false,
+    });
+  }, [settings]);
 
   const handleSave = () => {
     // Update all settings at once
