@@ -1,16 +1,16 @@
 // Model selection dropdown component
 
 import { DropdownMenu, Button, Text, Box, Callout, Badge } from "@radix-ui/themes";
-import { ChevronDown, Cpu } from "lucide-react";
+import { ChevronDown, Cpu, Brain } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { requestOllamaModels, groupOllamaModels } from "../../store/modelsSlice";
+import { requestOllamaModels, requestOpenAIModels, groupOllamaModels, groupOpenAIModels } from "../../store/modelsSlice";
 import { setSelectedModel } from "../../store/chatSlice";
 import axios from "axios";
 import { suggestedOllamaToolModels } from "../../tools/providerAdapters/ollama";
 import { OLLAMA_BASE_URL } from "../../lib/config";
-import { isEmptyArray } from "../../lib/ramda-utils";
-import { bumpModelFrecency, getFrecentTop } from "./modelFrecency";
+import { isEmptyArray, isReasoningModel } from "../../lib/ramda-utils";
+import { bumpModelFrecencyGlobal, getFrecentTopGlobal } from "./modelFrecency";
 
 export type ModelItem = { name: string; provider: "OpenAI" | "Ollama" };
 
@@ -25,7 +25,7 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   const [isOpen, setIsOpen] = useState(false);
 
   const dispatch = useAppDispatch();
-  const { ollamaModels, isLoading } = useAppSelector((s) => s.models);
+  const { ollamaModels, openaiModels, ollamaCapabilities, isLoading } = useAppSelector((s) => s.models);
   const ollamaError = useAppSelector((s) => s.models.error);
   const chat = useAppSelector((s) => s.chat);
   const { selectedModel, messages } = chat;
@@ -46,13 +46,22 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   useEffect(() => {
     // fire once on mount
     dispatch(requestOllamaModels());
+    dispatch(requestOpenAIModels());
   }, [dispatch]);
 
-  const openaiStatic: ModelItem[] = [
-    { name: "gpt-4o-mini", provider: "OpenAI" },
-    { name: "gpt-4o", provider: "OpenAI" },
-    { name: "gpt-4-turbo", provider: "OpenAI" },
-  ];
+  // Group OpenAI models by family, combining static and dynamic
+  const openaiGroups = useMemo(() => {
+    const staticModels = ["gpt-4o-mini", "gpt-4o", "gpt-4-turbo"];
+    const allOpenAIModels = [...staticModels, ...(openaiModels || [])];
+    const uniqueModels = Array.from(new Set(allOpenAIModels));
+    return groupOpenAIModels(uniqueModels);
+  }, [openaiModels]);
+  
+  const openaiCombined: ModelItem[] = useMemo(() => {
+    return openaiGroups.flatMap(group => 
+      group.models.map(name => ({ name, provider: "OpenAI" as const }))
+    );
+  }, [openaiGroups]);
 
   const ollamaGroups = useMemo(() => {
     if (!ollamaModels || isEmptyArray(ollamaModels)) {
@@ -63,11 +72,11 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
 
   // Determine the provider for a given model name
   const getModelProvider = useMemo(() => {
-    const openaiStatic = ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
+    const openaiModelNames = openaiCombined.map(m => m.name);
     return (modelName: string): "OpenAI" | "Ollama" => {
-      return openaiStatic.includes(modelName) ? "OpenAI" : "Ollama";
+      return openaiModelNames.includes(modelName) ? "OpenAI" : "Ollama";
     };
-  }, []);
+  }, [openaiCombined]);
 
   // Create the selected model item based on the last active message model
   const selectedModelItem = useMemo((): ModelItem => {
@@ -87,12 +96,12 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   const handlePick = (item: ModelItem) => {
     setSelected(item);
     dispatch(setSelectedModel(item.name));
-    bumpModelFrecency(item.name);
+    bumpModelFrecencyGlobal(item.name);
     setIsOpen(false);
     onSelectionChange?.(item.name);
   };
 
-  const openai = openaiStatic;
+  const openai = openaiCombined;
   const ollama = ollamaGroups.flatMap(group => 
     group.models.map(name => ({ name, provider: "Ollama" as const }))
   );
@@ -105,7 +114,7 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
       ...openai.map(m => m.name),
       ...ollama.map(m => m.name),
     ]));
-    const top = getFrecentTop(candidateNames, 4);
+    const top = getFrecentTopGlobal(candidateNames, 4);
     return top.map((name) => ({ name, provider: getModelProvider(name) }));
   }, [openai, ollama, getModelProvider, isOpen]);
 
@@ -145,6 +154,9 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
                 }}
               >
                 <Text size="2">{item.name}</Text>
+                {isReasoningModel(item.name, ollamaCapabilities) && (
+                  <Brain size={14} style={{ marginLeft: 'auto', color: 'var(--blue-9)' }} />
+                )}
               </DropdownMenu.Item>
             ))}
             <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
@@ -163,18 +175,41 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
 
         {/* OpenAI Models */}
         <DropdownMenu.Label>OpenAI</DropdownMenu.Label>
-        {openai.map((item) => (
-          <DropdownMenu.Item
-            key={item.name}
-            onSelect={() => handlePick(item)}
-            style={{
-              fontFamily: mono,
-              backgroundColor: selected?.name === item.name ? "var(--accent-3)" : undefined,
-            }}
-          >
-            <Text size="2">{item.name}</Text>
-          </DropdownMenu.Item>
-        ))}
+        {openaiGroups.map((group) => {
+          const hasSelectedModel = group.models.includes(selected?.name || '');
+          return (
+            <DropdownMenu.Sub key={group.name}>
+              <DropdownMenu.SubTrigger
+                style={{
+                  backgroundColor: hasSelectedModel ? "var(--accent-3)" : undefined,
+                  fontWeight: hasSelectedModel ? "500" : undefined,
+                }}
+              >
+                <Text size="2">{group.name}</Text>
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent>
+                {group.models.map((modelName) => {
+                  const item = { name: modelName, provider: "OpenAI" as const };
+                  return (
+                    <DropdownMenu.Item
+                      key={modelName}
+                      onSelect={() => handlePick(item)}
+                      style={{
+                        fontFamily: mono,
+                        backgroundColor: selected?.name === modelName ? "var(--accent-3)" : undefined,
+                      }}
+                    >
+                      <Text size="2">{modelName}</Text>
+                      {isReasoningModel(modelName, ollamaCapabilities) && (
+                        <Brain size={14} style={{ marginLeft: 'auto', color: 'var(--blue-9)' }} />
+                      )}
+                    </DropdownMenu.Item>
+                  );
+                })}
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          );
+        })}
 
         <DropdownMenu.Separator style={{ margin: '4px 0', borderTop: '1px solid var(--gray-7)' }} />
 
@@ -212,7 +247,10 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
                       backgroundColor: selected?.name === modelName ? "var(--accent-3)" : undefined,
                     }}
                   >
-                    <Text size="2">{modelName}</Text>
+                                          <Text size="2">{modelName}</Text>
+                      {isReasoningModel(modelName, ollamaCapabilities) && (
+                        <Brain size={14} style={{ marginLeft: 6, color: 'var(--blue-9)' }} />
+                      )}
                     {!isAvailable && <Text size="1" color="gray"> (Pull)</Text>}
                     {capability === 'tool-use-optimized' && (
                       <Badge size="1" variant="soft" color="green" style={{ marginLeft: 6 }}>Tool-optimized</Badge>

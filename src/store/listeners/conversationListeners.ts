@@ -10,8 +10,8 @@ export const createConversationListener = {
     const state = listenerApi.getState() as RootState;
     const settings = state.settings?.settings;
     
+    // Inject system message after conversation creation if enabled in settings
     if (settings?.chat?.systemMessage?.enabled && settings?.chat?.systemMessage?.defaultPrompt) {
-      // Inject system message after conversation creation
       listenerApi.dispatch(insertSystemMessage({ 
         content: settings.chat.systemMessage.defaultPrompt,
         replaceExisting: false
@@ -26,8 +26,8 @@ export const newConversationListener = {
     const state = listenerApi.getState() as RootState;
     const settings = state.settings?.settings;
     
+    // Inject system message after new conversation if enabled in settings
     if (settings?.chat?.systemMessage?.enabled && settings?.chat?.systemMessage?.defaultPrompt) {
-      // Inject system message after conversation creation
       listenerApi.dispatch(insertSystemMessage({ 
         content: settings.chat.systemMessage.defaultPrompt,
         replaceExisting: false

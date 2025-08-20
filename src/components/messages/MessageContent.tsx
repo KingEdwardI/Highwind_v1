@@ -1,4 +1,4 @@
-import { Text, Box } from "@radix-ui/themes";
+import { Box } from "@radix-ui/themes";
 import { parseMessageText, hasThinkBlocks } from "../../lib/messageParser";
 import { normalizeMarkdown } from "../../lib/markdown";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -10,11 +10,12 @@ interface MessageContentProps {
 }
 
 const MessageContent = ({ text, isUser = false }: MessageContentProps) => {
+  // User messages: render as markdown too (simpler, no think blocks)
   if (isUser) {
-    return <Text size="2">{text}</Text>;
+    return <MarkdownRenderer markdown={normalizeMarkdown(text)} />;
   }
 
-  // Assistant messages: render markdown-capable content
+  // Assistant messages: render markdown-capable content with think blocks
   if (!hasThinkBlocks(text)) {
     return (
       <MarkdownRenderer markdown={normalizeMarkdown(text)} />

@@ -38,6 +38,26 @@ export const MessageDetailCard = ({ message }: MessageDetailCardProps) => {
     return Math.ceil(text.length / 4);
   };
 
+  const formatBytes = (bytes?: number): string => {
+    if (typeof bytes !== 'number' || Number.isNaN(bytes)) return '-';
+    if (bytes < 1024) return `${bytes} B`;
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${kb.toFixed(1)} KB`;
+    const mb = kb / 1024;
+    if (mb < 1024) return `${mb.toFixed(1)} MB`;
+    const gb = mb / 1024;
+    return `${gb.toFixed(1)} GB`;
+  };
+
+  const formatPct = (v?: number): string => (typeof v === 'number' ? `${v.toFixed(1)}%` : '-');
+
+  const tokensPerSecond = (() => {
+    const tokens = message.tokens;
+    const ms = message.responseTime;
+    if (!tokens || !ms || ms <= 0) return null;
+    return Math.round(tokens / (ms / 1000));
+  })();
+
   const hasStreamData = settings.chat.storeRawChunks && 
                         message.raw && 
                         Array.isArray(message.raw) && 
@@ -225,67 +245,87 @@ export const MessageDetailCard = ({ message }: MessageDetailCardProps) => {
           background: 'var(--gray-2)',
           padding: '8px',
           borderRadius: '4px',
-          fontSize: '12px'
+          fontSize: '12px',
+          border: '1px solid var(--gray-6)'
         }}>
           <Text size="2" weight="bold" style={{ marginBottom: '8px', display: 'block' }}>
             Message Details
           </Text>
-          
-          <Box style={{ 
-            display: 'grid',
-            gridTemplateColumns: 'auto auto auto auto', // 4 columns: label, value, blank, blank
-            gap: '4px 12px',
-            alignItems: 'center',
-            maxWidth: '400px' // Contain the details to a reasonable width
-          }}>
-            <Text color="gray" size="1">ID:</Text>
-              <Badge size="1">{message.id}</Badge>
-            <Box></Box>
-            <Box></Box>
-            
-            <Text color="gray" size="1">Type:</Text>
-            <Text size="1">{message.kind || 'chat'}</Text>
-            <Box></Box>
-            <Box></Box>
-            
-            {message.model ? (
-              <>
-                <Text color="gray" size="1">Model:</Text>
-                <Badge size="1">{message.model}</Badge>
-                <Box></Box>
-                <Box></Box>
-              </>
+          <Flex gap="6" align="start">
+            <Box style={{ 
+              display: 'grid',
+              gridTemplateColumns: 'auto auto',
+              gap: '4px 12px',
+              alignItems: 'center',
+              minWidth: '260px'
+            }}>
+              <Text color="gray" size="1">ID:</Text>
+                <Badge size="1">{message.id}</Badge>
+              
+              <Text color="gray" size="1">Type:</Text>
+              <Text size="1">{message.kind || 'chat'}</Text>
+              
+              {message.model ? (
+                <>
+                  <Text color="gray" size="1">Model:</Text>
+                  <Badge size="1">{message.model}</Badge>
+                </>
+              ) : null}
+              
+              <Text color="gray" size="1">Timestamp:</Text>
+              <Code size="1">{new Date(message.timestamp).toLocaleTimeString()}</Code>
+              
+              <Text color="gray" size="1">Status:</Text>
+              <Badge size="1" color={
+                message.status === 'sent' ? 'green' : 
+                message.status === 'failed' ? 'red' : 'orange'
+              }>
+                {message.status || 'sent'}
+              </Badge>
+              
+              <Text color="gray" size="1">Tokens:</Text>
+              <Text size="1">{message.tokens || `~${estimateTokens(message.text)} (est)`}</Text>
+              
+              {message.responseTime ? (
+                <>
+                  <Text color="gray" size="1">Response Time:</Text>
+                  <Text size="1">{message.responseTime}ms</Text>
+                </>
+              ) : null}
+            </Box>
+
+            {!message.isUser && message.metrics ? (
+              <Box style={{ 
+                display: 'grid',
+                gridTemplateColumns: 'auto auto',
+                gap: '4px 12px',
+                alignItems: 'center',
+                minWidth: '240px'
+              }}>
+                <Text color="gray" size="1">CPU:</Text>
+                <Text size="1">{formatPct(message.metrics.cpuUsagePercent)}</Text>
+
+                <Text color="gray" size="1">Memory Used:</Text>
+                <Text size="1">{formatBytes(message.metrics.memUsedBytes)}</Text>
+
+                <Text color="gray" size="1">Net RX Δ:</Text>
+                <Text size="1">{formatBytes(message.metrics.netRxBytes)}</Text>
+
+                <Text color="gray" size="1">Net TX Δ:</Text>
+                <Text size="1">{formatBytes(message.metrics.netTxBytes)}</Text>
+
+                <Text color="gray" size="1">Stream Bytes:</Text>
+                <Text size="1">{formatBytes(message.metrics.bytesReceivedDuringStream)}</Text>
+
+                {tokensPerSecond !== null ? (
+                  <>
+                    <Text color="gray" size="1">Throughput:</Text>
+                    <Text size="1">{tokensPerSecond} tok/s</Text>
+                  </>
+                ) : null}
+              </Box>
             ) : null}
-            
-            <Text color="gray" size="1">Timestamp:</Text>
-            <Code size="1">{new Date(message.timestamp).toLocaleTimeString()}</Code>
-            <Box></Box>
-            <Box></Box>
-            
-            <Text color="gray" size="1">Status:</Text>
-            <Badge size="1" color={
-              message.status === 'sent' ? 'green' : 
-              message.status === 'failed' ? 'red' : 'orange'
-            }>
-              {message.status || 'sent'}
-            </Badge>
-            <Box></Box>
-            <Box></Box>
-            
-            <Text color="gray" size="1">Tokens:</Text>
-            <Text size="1">{message.tokens || `~${estimateTokens(message.text)} (est)`}</Text>
-            <Box></Box>
-            <Box></Box>
-            
-            {message.responseTime ? (
-              <>
-                <Text color="gray" size="1">Response Time:</Text>
-                <Text size="1">{message.responseTime}ms</Text>
-                <Box></Box>
-                <Box></Box>
-              </>
-            ) : null}
-          </Box>
+          </Flex>
         </Box>
 
         {/* Raw Chunks Section (if stream logging is on) */}

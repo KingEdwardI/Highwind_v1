@@ -6,11 +6,28 @@ export type OllamaMessage = {
 };
 
 export type OllamaChatOptions = {
+  // Basic parameters
   temperature?: number;
   top_p?: number;
   top_k?: number;
-  max_tokens?: number; // kept for compatibility if upstream supports it
-  num_predict?: number; // effective max tokens for many Ollama models
+  num_predict?: number;                    // max tokens to generate (replaces max_tokens)
+  
+  // Context and memory
+  num_ctx?: number;                        // context window size
+  
+  // Repetition control  
+  repeat_last_n?: number;                  // lookback window for repetition
+  repeat_penalty?: number;                 // penalty strength for repetitions
+  
+  // Randomness and reproducibility
+  seed?: number;                           // random seed (0 = random)
+  
+  // Advanced sampling
+  mirostat?: number;                       // sampling method (0=disabled, 1=v1, 2=v2)
+  mirostat_eta?: number;                   // learning rate for Mirostat
+  mirostat_tau?: number;                   // target entropy for Mirostat
+  tfs_z?: number;                          // tail-free sampling
+  min_p?: number;                          // minimum probability threshold
 };
 
 export type ChatStreamParams = {
@@ -20,7 +37,7 @@ export type ChatStreamParams = {
   options?: OllamaChatOptions;
   signal?: AbortSignal;
   onDelta: (text: string) => void;
-  onDone: (summary: { totalDurationMs?: number; promptEvalCount?: number; evalCount?: number }) => void;
+  onDone: (summary: { totalDurationMs?: number; promptEvalCount?: number; evalCount?: number; bytesReceived?: number }) => void;
   onError: (error: unknown) => void;
   onRawLine?: (obj: unknown) => void;
 };
@@ -42,12 +59,14 @@ export const chatStream = async ({ baseUrl, model, messages, options, signal, on
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
+    let totalBytes = 0;
 
     const summary: { totalDurationMs?: number; promptEvalCount?: number; evalCount?: number } = {};
 
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      totalBytes += value?.byteLength || 0;
       buffer += decoder.decode(value, { stream: true });
       let newlineIndex: number;
       while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
@@ -66,7 +85,7 @@ export const chatStream = async ({ baseUrl, model, messages, options, signal, on
             if (typeof d.total_duration === 'number') summary.totalDurationMs = d.total_duration / 1_000_000;
             if (typeof d.prompt_eval_count === 'number') summary.promptEvalCount = d.prompt_eval_count;
             if (typeof d.eval_count === 'number') summary.evalCount = d.eval_count;
-            onDone(summary);
+            onDone({ ...summary, bytesReceived: totalBytes });
           }
         } catch (e) {
           // swallow JSON parse errors for partial lines

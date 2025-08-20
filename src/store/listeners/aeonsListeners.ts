@@ -3,6 +3,7 @@ import { setView } from '../uiSlice';
 import { startChatFromAeon, type Aeon, createAeon, updateAeon, deleteAeon, resetAeonToDefaults } from '../aeonsSlice';
 import { setProfile, setToolEnabled, setToolPermission, updateDefaults, updateModelParams, updateAllowlist } from '../devSlice';
 import type { RootState } from '../index';
+import { format } from 'date-fns';
 
 const AEONS_STORAGE_KEY = 'highwind-aeons';
 
@@ -22,7 +23,9 @@ export const startChatFromAeonListener = {
 
     // Prefix title with Aeon icon if present
     const iconPrefix = (aeon.icon && aeon.icon.trim().length > 0) ? `${aeon.icon.trim()} ` : '';
-    const titled = `${iconPrefix}${new Date().toISOString()}`;
+    const now = new Date();
+    const formattedDate = format(now, 'MMM d, yyyy h:mm a');
+    const titled = `${iconPrefix}${formattedDate}`;
     listenerApi.dispatch(renameConversation({ id: convId, title: titled }));
 
     // Ensure UI switches to chat view

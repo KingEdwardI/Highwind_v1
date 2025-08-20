@@ -70,15 +70,41 @@ export const isValidChatMessage = (message: any): boolean => allPass([
 // =============================================================================
 
 /**
- * List of known OpenAI model names
+ * List of known static OpenAI model names (fallback)
  */
-const OPENAI_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
+const STATIC_OPENAI_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
 
 /**
- * Determines if a model name belongs to OpenAI
- * Example: isOpenAIModel('gpt-4o') → true
+ * Determines if a model name belongs to OpenAI using pattern matching
+ * This is more flexible than a hardcoded list and handles dynamic models
+ * Example: isOpenAIModel('gpt-4o') → true, isOpenAIModel('o1-mini') → true
  */
-export const isOpenAIModel = (modelName: string) => includes(modelName, OPENAI_MODELS);
+export const isOpenAIModel = (modelName: string): boolean => {
+  if (!modelName) return false;
+  
+  // Check static models first for backward compatibility
+  if (includes(modelName, STATIC_OPENAI_MODELS)) return true;
+  
+  // Pattern-based detection for all OpenAI models
+  const name = modelName.toLowerCase();
+  
+  // OpenAI model patterns
+  const openaiPatterns = [
+    /^gpt-/, // GPT series (gpt-3.5, gpt-4, gpt-5, etc.)
+    /^o[1-9]/, // O-series reasoning models (o1, o3, o4, etc.)
+    /^chatgpt/, // ChatGPT models
+    /^text-davinci/, // Legacy completion models  
+    /^text-curie/, // Legacy models
+    /^text-babbage/, // Legacy models
+    /^text-ada/, // Legacy models
+    /^davinci/, // Legacy models
+    /^curie/, // Legacy models
+    /^babbage/, // Legacy models
+    /^ada/, // Legacy models
+  ];
+  
+  return openaiPatterns.some(pattern => pattern.test(name));
+};
 
 /**
  * Gets the provider name for a given model
@@ -88,10 +114,52 @@ export const isOpenAIModel = (modelName: string) => includes(modelName, OPENAI_M
  *          getModelProvider('llama2') → 'Ollama'
  */
 export const getModelProvider = ifElse(
-  (modelName: string) => includes(modelName, OPENAI_MODELS),  // If model is in OpenAI list
-  always('OpenAI'),                                           // Return 'OpenAI'
-  always('Ollama')                                            // Otherwise return 'Ollama'
+  isOpenAIModel,        // Use the pattern-based detection
+  always('OpenAI'),     // Return 'OpenAI'
+  always('Ollama')      // Otherwise return 'Ollama'
 );
+
+/**
+ * Determines if a model is served by Ollama
+ * Complement of isOpenAIModel - anything not OpenAI is assumed to be Ollama
+ * 
+ * Example: isOllamaModel('llama2') → true, isOllamaModel('gpt-4') → false
+ */
+export const isOllamaModel = complement(isOpenAIModel);
+
+/**
+ * Determines if a model has reasoning/thinking capabilities
+ * These models can do step-by-step reasoning and "think" through problems
+ * Uses API-based detection when available, falls back to pattern matching
+ */
+export const isReasoningModel = (modelName: string, ollamaCapabilities?: Record<string, any>): boolean => {
+  if (!modelName) return false;
+  
+  // For Ollama models, check API-based capabilities first
+  if (ollamaCapabilities && ollamaCapabilities[modelName]) {
+    return ollamaCapabilities[modelName].hasThinking === true;
+  }
+  
+  const name = modelName.toLowerCase();
+  
+  // OpenAI reasoning models (O-series) - API doesn't provide capability metadata
+  if (/^o[1-9]/.test(name)) return true;
+  
+  // Ollama reasoning models (fallback patterns when API data not available)
+  const ollamaReasoningPatterns = [
+    /deepseek.*r1/,           // DeepSeek-R1 reasoning models
+    /qwen.*cot/,              // Qwen Chain-of-Thought models  
+    /qwen.*reasoning/,        // Qwen reasoning variants
+    /llama.*reasoning/,       // Llama reasoning variants
+    /mistral.*reasoning/,     // Mistral reasoning variants
+    /reasoning/,              // Generic reasoning models
+    /cot/,                    // Chain-of-thought models
+    /think/,                  // Models with "think" in the name
+    /step.*by.*step/,         // Step-by-step reasoning models
+  ];
+  
+  return ollamaReasoningPatterns.some(pattern => pattern.test(name));
+};
 
 // =============================================================================
 // ARRAY TRANSFORMATION HELPERS

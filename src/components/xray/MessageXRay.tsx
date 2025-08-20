@@ -92,48 +92,76 @@ export const MessageXRay = ({ message }: MessageXRayProps) => {
       
       {/* Expanded details */}
       {isExpanded && (
-        <Card style={{ marginTop: '8px', background: 'var(--gray-1)' }}>
+        <Card style={{ marginTop: '8px', background: 'var(--gray-1)', border: '1px dashed var(--gray-6)' }}>
           <Flex direction="column" gap="3">
             <Flex direction="column" gap="2">
               <Text size="2" weight="bold">Message Details</Text>
-              <Box style={{ 
-                display: 'grid', 
-                gridTemplateColumns: 'auto 1fr', 
-                gap: '8px',
-                fontSize: '12px'
-              }}>
-                <Text color="gray">ID:</Text>
-                <Code size="1">{message.id}</Code>
-                
-                <Text color="gray">Type:</Text>
-                <Text>{message.kind || 'chat'} ({message.isUser ? 'user' : 'assistant'})</Text>
-                
-                {message.model && (
-                  <>
-                    <Text color="gray">Model:</Text>
-                    <Text>{message.model}</Text>
-                  </>
+              <Flex gap="6" align="start">
+                <Box style={{ 
+                  display: 'grid', 
+                  gridTemplateColumns: 'auto 1fr', 
+                  gap: '8px',
+                  fontSize: '12px',
+                  minWidth: '260px'
+                }}>
+                  <Text color="gray">ID:</Text>
+                  <Code size="1">{message.id}</Code>
+                  
+                  <Text color="gray">Type:</Text>
+                  <Text>{message.kind || 'chat'} ({message.isUser ? 'user' : 'assistant'})</Text>
+                  
+                  {message.model && (
+                    <>
+                      <Text color="gray">Model:</Text>
+                      <Text>{message.model}</Text>
+                    </>
+                  )}
+                  
+                  <Text color="gray">Timestamp:</Text>
+                  <Code size="1">{message.timestamp}</Code>
+                  
+                  <Text color="gray">Status:</Text>
+                  <Badge size="1" color={message.status === 'sent' ? 'green' : 
+                        message.status === 'failed' ? 'red' : 'orange'}>
+                    {message.status || 'sent'}
+                  </Badge>
+                  
+                  <Text color="gray">Tokens:</Text>
+                  <Text>{message.tokens || `~${estimateTokens(message.text)} (est)`}</Text>
+                  
+                  {message.responseTime && (
+                    <>
+                      <Text color="gray">Response Time:</Text>
+                      <Text>{message.responseTime}ms</Text>
+                    </>
+                  )}
+                </Box>
+
+                {message.metrics && (
+                  <Box style={{ 
+                    display: 'grid',
+                    gridTemplateColumns: 'auto 1fr',
+                    gap: '8px',
+                    fontSize: '12px',
+                    minWidth: '240px'
+                  }}>
+                    <Text color="gray">CPU:</Text>
+                    <Text>{typeof message.metrics.cpuUsagePercent === 'number' ? `${message.metrics.cpuUsagePercent.toFixed(1)}%` : '-'}</Text>
+
+                    <Text color="gray">Mem:</Text>
+                    <Text>{(() => { const b = message.metrics!.memUsedBytes; if (typeof b !== 'number') return '-'; const kb=b/1024; if(kb<1024) return `${kb.toFixed(1)}KB`; const mb=kb/1024; if(mb<1024) return `${mb.toFixed(1)}MB`; const gb=mb/1024; return `${gb.toFixed(1)}GB`; })()}</Text>
+
+                    <Text color="gray">RXΔ:</Text>
+                    <Text>{(() => { const b = message.metrics!.netRxBytes; if (typeof b !== 'number') return '-'; const kb=b/1024; if(kb<1024) return `${kb.toFixed(1)}KB`; const mb=kb/1024; if(mb<1024) return `${mb.toFixed(1)}MB`; const gb=mb/1024; return `${gb.toFixed(1)}GB`; })()}</Text>
+
+                    <Text color="gray">TXΔ:</Text>
+                    <Text>{(() => { const b = message.metrics!.netTxBytes; if (typeof b !== 'number') return '-'; const kb=b/1024; if(kb<1024) return `${kb.toFixed(1)}KB`; const mb=kb/1024; if(mb<1024) return `${mb.toFixed(1)}MB`; const gb=mb/1024; return `${gb.toFixed(1)}GB`; })()}</Text>
+
+                    <Text color="gray">Bytes:</Text>
+                    <Text>{(() => { const b = message.metrics!.bytesReceivedDuringStream; if (typeof b !== 'number') return '-'; const kb=b/1024; if(kb<1024) return `${kb.toFixed(1)}KB`; const mb=kb/1024; if(mb<1024) return `${mb.toFixed(1)}MB`; const gb=mb/1024; return `${gb.toFixed(1)}GB`; })()}</Text>
+                  </Box>
                 )}
-                
-                <Text color="gray">Timestamp:</Text>
-                <Code size="1">{message.timestamp}</Code>
-                
-                <Text color="gray">Status:</Text>
-                <Badge size="1" color={message.status === 'sent' ? 'green' : 
-                      message.status === 'failed' ? 'red' : 'orange'}>
-                  {message.status || 'sent'}
-                </Badge>
-                
-                <Text color="gray">Tokens:</Text>
-                <Text>{message.tokens || `~${estimateTokens(message.text)} (est)`}</Text>
-                
-                {message.responseTime && (
-                  <>
-                    <Text color="gray">Response Time:</Text>
-                    <Text>{message.responseTime}ms</Text>
-                  </>
-                )}
-              </Box>
+              </Flex>
             </Flex>
             
             {/* Message editor */}

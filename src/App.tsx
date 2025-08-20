@@ -6,7 +6,7 @@ import "./App.css";
 import { SideMenu } from "./components/Sidebar";
 import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
-import { MessagesView } from "./components/messages/MessagesView";
+import { ChatArea } from "./components/messages/ChatArea";
 import { ChatInput } from "./components/ChatInput";
 import { AeonEditor } from "./components/aeonEditor";
 import { PermissionDialog } from "./components/PermissionDialog";
@@ -120,7 +120,7 @@ function AppContent() {
         >
           {view === 'chat' ? (
             <>
-              <MessagesView />
+              <ChatArea />
               <ChatInput />
             </>
           ) : (

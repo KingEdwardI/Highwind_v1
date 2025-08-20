@@ -8,7 +8,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { CommandMenu, useCommandItems } from "../CommandMenu";
 import { CommandInspector } from "../CommandInspector";
 import { useMessageHandler } from "./MessageHandler";
-import { hasItems } from "../../lib/ramda-utils";
+import { hasItems, isOpenAIModel } from "../../lib/ramda-utils";
 
 export const ChatInput = () => {
   const [message, setMessage] = useState("");
@@ -18,11 +18,21 @@ export const ChatInput = () => {
   
   const { selectedModel, isLoading, activeAbortId } = useAppSelector((state) => state.chat);
   const { ollamaModels } = useAppSelector((state) => state.models);
+  const { openaiApiKey } = useAppSelector((state) => state.settings.settings.credentials);
   
   const { handleSendMessage } = useMessageHandler();
   const menuItems = useCommandItems(useDebounce(message, 50));
   
-  const canSend = !!message.trim() && !isLoading && !activeAbortId && ollamaModels.includes(selectedModel);
+  // Check if model is available in either provider
+  // For OpenAI models, we trust the pattern matching since not all models may be returned by the API
+  const isModelAvailable = isOpenAIModel(selectedModel) 
+    ? true  // Allow any model that matches OpenAI patterns
+    : ollamaModels.includes(selectedModel);
+  
+  // For OpenAI models, also check if API key is configured
+  const isOpenAIReady = isOpenAIModel(selectedModel) ? !!openaiApiKey?.trim() : true;
+  
+  const canSend = !!message.trim() && !isLoading && !activeAbortId && isModelAvailable && isOpenAIReady;
 
   const onSend = () => {
     if (canSend) {
@@ -116,7 +126,8 @@ export const ChatInput = () => {
           placeholder={
             isLoading ? "AI is thinking..." :
             activeAbortId ? "Generation in progress..." :
-            !ollamaModels.includes(selectedModel) ? `Model "${selectedModel}" not available` :
+            isOpenAIModel(selectedModel) && !openaiApiKey?.trim() ? "OpenAI API key required (Settings)" :
+            !isModelAvailable ? `Model "${selectedModel}" not available` :
             "Type a message... (: for commands)"
           }
           value={message}

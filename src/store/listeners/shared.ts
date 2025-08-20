@@ -52,3 +52,25 @@ export const extractErrorDetails = (error: unknown): Record<string, unknown> => 
   }
   return details;
 };
+
+// Lightweight sampler to query Tauri for system metrics snapshots
+import { invoke } from '@tauri-apps/api/core';
+import { INVOKE_GET_SYSTEM_METRICS } from '../../lib/config';
+
+export type SystemMetrics = {
+  timestamp_ms: number;
+  cpu_usage_percent: number;
+  mem_total_bytes: number;
+  mem_used_bytes: number;
+  net_total_received_bytes: number;
+  net_total_transmitted_bytes: number;
+};
+
+export const getSystemMetricsSnapshot = async (): Promise<SystemMetrics | null> => {
+  try {
+    const res = await invoke(INVOKE_GET_SYSTEM_METRICS);
+    return res as SystemMetrics;
+  } catch (_e) {
+    return null;
+  }
+};

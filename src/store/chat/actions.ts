@@ -69,10 +69,10 @@ export const messageActions = {
     syncToConversation(state);
   },
 
-  updateMessageMetrics: (state: ChatState, action: PayloadAction<{ id: string; tokens?: number; responseTime?: number }>) => {
-    const { id, tokens, responseTime } = action.payload;
+  updateMessageMetrics: (state: ChatState, action: PayloadAction<{ id: string; tokens?: number; responseTime?: number; metrics?: Partial<NonNullable<ChatState['messages'][number]['metrics']>> }>) => {
+    const { id, tokens, responseTime, metrics } = action.payload;
     state.messages = state.messages.map((msg) =>
-      msg.id === id ? { ...msg, tokens, responseTime } : msg
+      msg.id === id ? { ...msg, tokens, responseTime, metrics: { ...msg.metrics, ...metrics } } : msg
     );
     
     // Update total tokens if tokens were provided

@@ -9,7 +9,7 @@ interface HoldToDeleteProps {
 }
 
 export const HoldToDelete = ({ onDelete }: HoldToDeleteProps) => {
-  const holdMs = 2000;
+  const holdMs = 1000;
   const [progress, setProgress] = useState(0);
   const frameRef = useRef<number | null>(null);
   const startRef = useRef<number | null>(null);

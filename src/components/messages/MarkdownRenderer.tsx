@@ -8,6 +8,7 @@ import rehypeKatex from "rehype-katex";
 import type { Components } from "react-markdown";
 import { markdownSanitizeSchema } from "../../lib/sanitize";
 import { MarkdownErrorBoundary } from "./MarkdownErrorBoundary";
+import { CollapsibleCodeBlock } from "./CollapsibleCodeBlock";
 import 'katex/dist/katex.min.css';
 
 type MarkdownRendererProps = {
@@ -21,7 +22,8 @@ export const MarkdownRenderer = ({ markdown, components, fallbackPlain = true }:
     <MarkdownErrorBoundary fallback={fallbackPlain ? (
       <code style={{ whiteSpace: 'pre-wrap' }}>{markdown}</code>
     ) : null}>
-      <ReactMarkdown
+      <div style={{ paddingLeft: '4px', paddingRight: '4px' }}>
+        <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
           rehypeSlug,
@@ -33,36 +35,29 @@ export const MarkdownRenderer = ({ markdown, components, fallbackPlain = true }:
           // Use loose typing to access 'inline' prop provided by react-markdown
           code: (props: any) => {
             const { inline, className, children, ...rest } = props || {};
-            if (inline) {
+            
+            // Force inline for single-line code without language class
+            const isInline = inline || (!className && typeof children === 'string' && !children.includes('\n'));
+            
+            if (isInline) {
               return (
                 <code style={{ 
-                  background: 'var(--gray-3)', 
-                  padding: '2px 6px', 
-                  borderRadius: 4,
+                  background: 'var(--gray-4)', 
+                  padding: '3px 7px', 
+                  borderRadius: 5,
                   fontSize: '0.9em',
-                  fontFamily: 'inherit'
+                  fontFamily: 'inherit',
+                  border: '1px solid var(--gray-6)'
                 }} {...rest}>
                   {children}
                 </code>
               );
             }
+            // Block code - use collapsible component with syntax highlighting
             return (
-              <code 
-                className={className} 
-                style={{
-                  display: 'block',
-                  background: 'var(--gray-2)',
-                  padding: '12px',
-                  borderRadius: 6,
-                  border: '1px solid var(--gray-6)',
-                  fontSize: '0.9em',
-                  lineHeight: 1.4,
-                  overflow: 'auto'
-                }}
-                {...rest}
-              >
+              <CollapsibleCodeBlock className={className} {...rest}>
                 {children}
-              </code>
+              </CollapsibleCodeBlock>
             );
           },
           a: (props: any) => {
@@ -82,8 +77,11 @@ export const MarkdownRenderer = ({ markdown, components, fallbackPlain = true }:
             return (
               <ul style={{ 
                 margin: '8px 0',
-                paddingLeft: '20px',
-                lineHeight: 1.6
+                paddingLeft: '32px',
+                marginLeft: '0',
+                lineHeight: 1.6,
+                listStyleType: 'disc',
+                listStylePosition: 'outside'
               }} {...rest}>
                 {children}
               </ul>
@@ -94,8 +92,11 @@ export const MarkdownRenderer = ({ markdown, components, fallbackPlain = true }:
             return (
               <ol style={{ 
                 margin: '8px 0',
-                paddingLeft: '20px',
-                lineHeight: 1.6
+                paddingLeft: '48px',
+                marginLeft: '0',
+                lineHeight: 1.6,
+                listStyleType: 'decimal',
+                listStylePosition: 'outside'
               }} {...rest}>
                 {children}
               </ol>
@@ -176,11 +177,23 @@ export const MarkdownRenderer = ({ markdown, components, fallbackPlain = true }:
               </blockquote>
             );
           },
+          hr: (props: any) => {
+            const { ...rest } = props || {};
+            return (
+              <hr style={{
+                border: 'none',
+                borderTop: '1px solid var(--gray-8)',
+                margin: '16px 0',
+                opacity: 0.8
+              }} {...rest} />
+            );
+          },
           ...components,
         }}
       >
         {markdown}
       </ReactMarkdown>
+      </div>
     </MarkdownErrorBoundary>
   );
 };

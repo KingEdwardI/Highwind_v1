@@ -11,6 +11,13 @@ export interface Message {
   model?: string;
   tokens?: number;
   responseTime?: number;
+  metrics?: {
+    cpuUsagePercent?: number;
+    memUsedBytes?: number;
+    netRxBytes?: number;
+    netTxBytes?: number;
+    bytesReceivedDuringStream?: number;
+  };
   raw?: unknown[]; // raw streamed chunks for debug/JSON view
   errorDetails?: unknown; // transient diagnostic info
   toolCalls?: DetectedToolCall[]; // detected tool calls from the model

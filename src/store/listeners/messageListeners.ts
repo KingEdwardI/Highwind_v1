@@ -2,13 +2,14 @@
 
 import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setError, appendToMessageText, setActiveAbortId, cancelResponse, pushRawChunk, createConversation, setMessageError, setMessageToolCalls } from '../chatSlice';
 import { chatStream, OllamaMessage } from '../../lib/ollama';
-import { listToolDefs } from '../../tools/registry';
-import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
+import { openaiChatStream, toOpenAIMessages } from '../../lib/openai';
+// import { listToolDefs } from '../../tools/registry';
+// import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
 import { detectToolCalls } from '../../lib/toolCall';
 import { invokeTool } from '../toolSlice';
 import { OLLAMA_BASE_URL } from '../../lib/config';
 import type { RootState } from '../index';
-import { controllerMap, extractErrorDetails } from './shared';
+import { controllerMap, extractErrorDetails, getSystemMetricsSnapshot } from './shared';
 import { filterValidMessages, toOllamaMessage, hasItems, isOpenAIModel } from '../../lib/ramda-utils';
 
 // Listen for new user messages and handle chat streaming
@@ -47,25 +48,152 @@ export const addMessageListener = {
         return;
       }
 
-      // Skip processing for OpenAI models (handled elsewhere)
-      if (isOpenAIModel(selectedModel)) return;
+      // Handle OpenAI models separately
+      if (isOpenAIModel(selectedModel)) {
+        const openaiApiKey = state.settings.settings.credentials.openaiApiKey;
+        
+        if (!openaiApiKey?.trim()) {
+          listenerApi.dispatch(setError('OpenAI API key is required. Please set it in Settings.'));
+          return;
+        }
 
-      // Build history: optionally add an XML tool-call system prompt
-      const toolDefs = listToolDefs();
-      const useXmlPrompt = currentConversationId ? (devState.profiles[currentConversationId]?.defaults.useOllamaXmlPrompt ?? true) : true;
-      const toolsInstruction = hasItems(toolDefs) && useXmlPrompt
-        ? buildOllamaToolingSystemPrompt(toolDefs as any)
-        : '';
+        // Build message history for OpenAI
+        const openaiHistory = toOpenAIMessages(filterValidMessages(messages));
 
-      const history: OllamaMessage[] = [
-        // Add system message if tools are available
-        ...(toolsInstruction
-          ? [{ role: 'system', content: toolsInstruction } as OllamaMessage]
-          : []
-        ),
-        // Use Ramda utilities for clean, functional message filtering and transformation
-        ...filterValidMessages(messages).map(toOllamaMessage)
-      ];
+        // Placeholder assistant message
+        const assistantId = Date.now().toString();
+        listenerApi.dispatch(addMessage({
+          id: assistantId,
+          text: '',
+          isUser: false,
+          timestamp: new Date().toISOString(),
+          status: 'sending',
+          model: selectedModel,
+        }));
+
+        // Track AbortController in a module map for true abort
+        const controller = new AbortController();
+        controllerMap.set(assistantId, controller);
+        listenerApi.dispatch(setActiveAbortId(assistantId));
+
+        let lastRaw: unknown = null;
+        let chunkCount = 0;
+        const startTime = Date.now();
+        const baselinePromise = getSystemMetricsSnapshot();
+
+        await openaiChatStream({
+          apiKey: openaiApiKey,
+          model: selectedModel,
+          messages: openaiHistory,
+          options: {
+            temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
+            max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
+            top_p: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topP : undefined,
+            frequency_penalty: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.frequencyPenalty ?? 0.0 : 0.0,
+            presence_penalty: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.presencePenalty ?? 0.0 : 0.0,
+          },
+          signal: controller.signal,
+          onDelta: (delta) => {
+            listenerApi.dispatch(appendToMessageText({ id: assistantId, delta }));
+          },
+          onRawChunk: (chunk) => {
+            lastRaw = chunk;
+            chunkCount += 1;
+            if (state.settings?.settings?.chat?.storeRawChunks) {
+              listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk }));
+            }
+          },
+          onDone: (summary) => {
+            // Push a final aggregate chunk summarizing the stream (only if raw chunks are enabled)
+            if (state.settings?.settings?.chat?.storeRawChunks) {
+              listenerApi.dispatch(pushRawChunk({ id: assistantId, chunk: {
+                aggregate: true,
+                provider: 'openai',
+                chunkCount,
+                last: lastRaw ?? null,
+                summary,
+                functionCalls: summary.functionCalls, // Track native OpenAI function calls for x-ray
+              }}));
+            }
+            
+            // Capture timing and token metrics
+            const responseTime = Date.now() - startTime;
+            const tokens = summary.completionTokens || 0;
+            
+            Promise.all([baselinePromise, getSystemMetricsSnapshot()]).then(([baseline, post]) => {
+              const cpu = post?.cpu_usage_percent;
+              const memUsed = post?.mem_used_bytes;
+              const rxDelta = baseline && post ? Math.max(0, post.net_total_received_bytes - baseline.net_total_received_bytes) : undefined;
+              const txDelta = baseline && post ? Math.max(0, post.net_total_transmitted_bytes - baseline.net_total_transmitted_bytes) : undefined;
+              const bytesReceivedDuringStream = summary.bytesReceived;
+
+              listenerApi.dispatch(updateMessageMetrics({
+                id: assistantId,
+                tokens,
+                responseTime,
+                metrics: {
+                  cpuUsagePercent: cpu,
+                  memUsedBytes: memUsed,
+                  netRxBytes: rxDelta,
+                  netTxBytes: txDelta,
+                  bytesReceivedDuringStream,
+                }
+              }));
+            });
+
+            // Tool detection and execution (if any)
+            const fullText = state.chat.messages.find(m => m.id === assistantId)?.text || '';
+            if (fullText) {
+              const toolCalls = detectToolCalls(fullText);
+              if (toolCalls && toolCalls.length > 0) {
+                listenerApi.dispatch(setMessageToolCalls({ id: assistantId, toolCalls }));
+                toolCalls.forEach((toolCall) => {
+                  const toolInvocation = {
+                    id: `${assistantId}-${toolCall.name}-${Date.now()}`,
+                    name: toolCall.name,
+                    args: toolCall.args,
+                    timestamp: new Date().toISOString(),
+                    initiatedBy: 'assistant' as const,
+                  };
+                  listenerApi.dispatch(invokeTool(toolInvocation));
+                });
+              }
+            }
+
+            // Mark as received and clear loading
+            listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'sent' }));
+            listenerApi.dispatch(setLoading(false));
+            listenerApi.dispatch(setActiveAbortId(null));
+            controllerMap.delete(assistantId);
+          },
+          onError: (error) => {
+            const errorDetails = extractErrorDetails(error);
+            listenerApi.dispatch(setMessageError({ id: assistantId, message: 'OpenAI request failed', details: errorDetails }));
+            listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'failed' }));
+            listenerApi.dispatch(setLoading(false));
+            listenerApi.dispatch(setActiveAbortId(null));
+            controllerMap.delete(assistantId);
+          },
+        });
+        return;
+      }
+
+      // Build history without tools system prompt (temporarily disabled)
+      // const toolDefs = listToolDefs();
+      // const useXmlPrompt = currentConversationId ? (devState.profiles[currentConversationId]?.defaults.useOllamaXmlPrompt ?? true) : true;
+      // const toolsInstruction = hasItems(toolDefs) && useXmlPrompt
+      //   ? buildOllamaToolingSystemPrompt(toolDefs as any)
+      //   : '';
+
+      // const history: OllamaMessage[] = [
+      //   ...(toolsInstruction
+      //     ? [{ role: 'system', content: toolsInstruction } as OllamaMessage]
+      //     : []
+      //   ),
+      //   ...filterValidMessages(messages).map(toOllamaMessage)
+      // ];
+
+      const history: OllamaMessage[] = filterValidMessages(messages).map(toOllamaMessage);
 
       // Placeholder assistant message
       const assistantId = Date.now().toString();
@@ -80,24 +208,59 @@ export const addMessageListener = {
 
       // Track AbortController in a module map for true abort
       const controller = new AbortController();
+      // Expose abort handle immediately for cancel to work
       controllerMap.set(assistantId, controller);
       listenerApi.dispatch(setActiveAbortId(assistantId));
-
       const baseUrl = OLLAMA_BASE_URL;
 
       let lastRaw: unknown = null;
       let lineCount = 0;
       const startTime = Date.now();
+      // Kick off baseline metrics capture without blocking stream start
+      const baselinePromise = getSystemMetricsSnapshot();
       
+      // Get model parameters from profile or fallback to chat settings
+      const modelParams = currentConversationId ? devState.profiles[currentConversationId]?.modelParams : undefined;
+      
+      // Build Ollama options with parameter validation
+      const maxTokens = modelParams?.maxTokens ?? chatSettings.maxTokens;
+      const contextLength = modelParams?.numCtx ?? 2048;
+      
+      // Validate: context length should be >= max tokens to prevent issues
+      const validatedNumCtx = Math.max(contextLength, maxTokens + 512); // Add buffer for prompt
+      if (validatedNumCtx > contextLength) {
+        console.warn(`Context length (${contextLength}) increased to ${validatedNumCtx} to accommodate max tokens (${maxTokens}) + prompt buffer`);
+      }
+
       await chatStream({
         baseUrl,
         model: selectedModel,
         messages: history,
         options: {
-          temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
-          num_predict: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
-          top_p: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topP : undefined,
-          top_k: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.topK : undefined,
+          // Core parameters
+          temperature: modelParams?.temperature ?? chatSettings.temperature,
+          num_predict: maxTokens,
+          top_p: modelParams?.topP,
+          top_k: modelParams?.topK,
+          
+          // Context and memory
+          num_ctx: validatedNumCtx,
+          
+          // Repetition control
+          repeat_last_n: modelParams?.repeatLastN,
+          repeat_penalty: modelParams?.repeatPenalty,
+          
+          // Randomness and reproducibility  
+          seed: modelParams?.seed,
+          
+          // Advanced sampling (only send if not default values to keep payload clean)
+          ...(modelParams?.mirostat && modelParams.mirostat > 0 ? {
+            mirostat: modelParams.mirostat,
+            mirostat_eta: modelParams.mirostatEta,
+            mirostat_tau: modelParams.mirostatTau,
+          } : {}),
+          ...(modelParams?.tfsZ && modelParams.tfsZ !== 1.0 ? { tfs_z: modelParams.tfsZ } : {}),
+          ...(modelParams?.minP && modelParams.minP > 0 ? { min_p: modelParams.minP } : {}),
         },
         signal: controller.signal,
         onDelta: (delta) => {
@@ -126,12 +289,27 @@ export const addMessageListener = {
           // Capture timing and token metrics
           const responseTime = Date.now() - startTime;
           const tokens = summary.evalCount || 0;
-          
-          listenerApi.dispatch(updateMessageMetrics({ 
-            id: assistantId, 
-            tokens, 
-            responseTime 
-          }));
+          // Capture post-stream system metrics and compute deltas
+          Promise.all([baselinePromise, getSystemMetricsSnapshot()]).then(([baseline, post]) => {
+            const cpu = post?.cpu_usage_percent;
+            const memUsed = post?.mem_used_bytes;
+            const rxDelta = baseline && post ? Math.max(0, post.net_total_received_bytes - baseline.net_total_received_bytes) : undefined;
+            const txDelta = baseline && post ? Math.max(0, post.net_total_transmitted_bytes - baseline.net_total_transmitted_bytes) : undefined;
+            const bytesReceivedDuringStream = summary.bytesReceived;
+
+            listenerApi.dispatch(updateMessageMetrics({
+              id: assistantId,
+              tokens,
+              responseTime,
+              metrics: {
+                cpuUsagePercent: cpu,
+                memUsedBytes: memUsed,
+                netRxBytes: rxDelta,
+                netTxBytes: txDelta,
+                bytesReceivedDuringStream,
+              }
+            }));
+          });
           
           // If the assistant emitted any tool calls, dispatch them now
           const stateNow = listenerApi.getState() as RootState;
@@ -178,6 +356,11 @@ export const addMessageListener = {
           controllerMap.delete(assistantId);
         }
       });
+
+      // Only after stream has been initiated, expose abort handle
+      controllerMap.set(assistantId, controller);
+      listenerApi.dispatch(setActiveAbortId(assistantId));
+      // Stream has already been awaited above
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : 'Failed to send message';
       listenerApi.dispatch(setError(errMsg));

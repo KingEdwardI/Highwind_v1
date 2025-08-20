@@ -6,6 +6,7 @@ import { Edit3, Check, X } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useAppDispatch } from "../../store/hooks";
 import { deleteConversation, renameConversation } from "../../store/chatSlice";
+import { setView } from "../../store/uiSlice";
 import { HoldToDelete } from "./HoldToDelete";
 
 const ROW_HEIGHT_PX = 36; // approximate row height for chat items
@@ -59,6 +60,11 @@ export const ChatItem = ({ conversation, isActive, onSwitch }: ChatItemProps) =>
     }
   };
 
+  const handleSwitch = () => {
+    onSwitch();
+    dispatch(setView('chat'));
+  };
+
   return (
     <Box
       style={{
@@ -75,7 +81,7 @@ export const ChatItem = ({ conversation, isActive, onSwitch }: ChatItemProps) =>
         width: "100%",
         position: "relative"
       }}
-      onClick={isEditing ? undefined : onSwitch}
+      onClick={isEditing ? undefined : handleSwitch}
       onMouseEnter={(e) => {
         if (!isEditing) {
           const actions = e.currentTarget.querySelector('.chat-actions') as HTMLElement;

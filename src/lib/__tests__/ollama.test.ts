@@ -3,14 +3,14 @@ import { chatStream, pullModelStream, type OllamaMessage, type OllamaChatOptions
 
 // Mock fetch globally
 const mockFetch = vi.fn();
-global.fetch = mockFetch;
+globalThis.fetch = mockFetch as unknown as typeof fetch;
 
 // Mock AbortController
 const mockAbortController = {
   signal: 'mock-signal' as unknown as AbortSignal,
   abort: vi.fn(),
 };
-global.AbortController = vi.fn(() => mockAbortController) as any;
+globalThis.AbortController = vi.fn(() => mockAbortController) as any;
 
 describe('ollama', () => {
   beforeEach(() => {
@@ -104,7 +104,7 @@ describe('ollama', () => {
 
       expect(onDelta).toHaveBeenCalledWith('Hello');
       expect(onDelta).toHaveBeenCalledWith(' world');
-      expect(onDone).toHaveBeenCalledWith({ totalDurationMs: 1 });
+      expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ totalDurationMs: 1 }));
     });
 
     it('handles network errors', async () => {

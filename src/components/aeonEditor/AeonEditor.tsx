@@ -8,6 +8,7 @@ import { AeonBasics } from './AeonBasics';
 import { AeonSystemPrompt } from './AeonSystemPrompt';
 import { AeonModelParams } from './AeonModelParams';
 import { AeonGuards } from './AeonGuards';
+import { AeonVersionsModels } from './AeonVersionsModels';
 
 export const AeonEditor = () => {
   const dispatch = useAppDispatch();
@@ -66,6 +67,7 @@ export const AeonEditor = () => {
           <Tabs.Trigger value="system">System Instructions</Tabs.Trigger>
           <Tabs.Trigger value="tools">Tools</Tabs.Trigger>
           <Tabs.Trigger value="config">Configuration</Tabs.Trigger>
+          <Tabs.Trigger value="versions">Versions</Tabs.Trigger>
         </Tabs.List>
 
         <Box style={{ marginTop: 16, maxWidth: 1000, marginInline: 'auto' }}>
@@ -108,6 +110,9 @@ export const AeonEditor = () => {
                 </Box>
               </Flex>
             </Box>
+          </Tabs.Content>
+          <Tabs.Content value="versions">
+            <AeonVersionsModels aeonId={current.id} />
           </Tabs.Content>
         </Box>
       </Tabs.Root>

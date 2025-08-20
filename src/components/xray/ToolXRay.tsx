@@ -43,6 +43,7 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
   let args: unknown = {};
   let permission: string | undefined;
   let dryRun = false;
+  let openAIFunctionCalls: any[] = [];
   
   if (message.raw && Array.isArray(message.raw)) {
     const aggregate = message.raw.find((r: any) => r?.aggregate);
@@ -59,6 +60,12 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
       args = (toolData as any).args || {};
       permission = (toolData as any).permission;
       dryRun = (toolData as any).dryRun || false;
+    }
+    
+    // Extract OpenAI native function calls from raw chunks
+    const openaiAggregate = message.raw.find((r: any) => r?.provider === 'openai' && r?.functionCalls);
+    if (openaiAggregate && (openaiAggregate as any).functionCalls) {
+      openAIFunctionCalls = (openaiAggregate as any).functionCalls;
     }
   }
   
@@ -182,6 +189,39 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
                   <pre>{JSON.stringify(args, null, 2)}</pre>
                 </Box>
               </Flex>
+              
+              {/* OpenAI Native Function Calls */}
+              {openAIFunctionCalls.length > 0 && (
+                <Flex direction="column" gap="2">
+                  <Text size="2" weight="bold" color="blue">OpenAI Function Calls</Text>
+                  <Box style={{ 
+                    background: 'var(--blue-2)',
+                    padding: '8px',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-family)',
+                    overflow: 'auto'
+                  }}>
+                    {openAIFunctionCalls.map((fc, index) => (
+                      <Box key={index} style={{ marginBottom: '8px' }}>
+                        <Text size="1" weight="bold">Call #{index + 1}</Text>
+                        <Box style={{ marginLeft: '8px' }}>
+                          <Text size="1" color="gray">ID: </Text>
+                          <Code size="1">{fc.id}</Code>
+                          <br />
+                          <Text size="1" color="gray">Function: </Text>
+                          <Code size="1">{fc.name}</Code>
+                          <br />
+                          <Text size="1" color="gray">Arguments: </Text>
+                          <pre style={{ margin: '4px 0', fontSize: '10px' }}>
+                            {fc.arguments || 'null'}
+                          </pre>
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                </Flex>
+              )}
               
               {/* Result or Error */}
               {status === 'success' && result !== null && (

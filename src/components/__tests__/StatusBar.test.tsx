@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { StatusBar } from '../StatusBar';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import chatReducer from '../../store/chatSlice';
+import { chatSlice } from '../../store/chatSlice';
 
 // Mock the SettingsModal component
 vi.mock('../SettingsModal', () => ({
@@ -18,7 +18,7 @@ vi.mock('../SettingsModal', () => ({
 const createMockStore = (initialState: any) => {
   return configureStore({
     reducer: {
-      chat: chatReducer,
+      chat: chatSlice.reducer,
     },
     preloadedState: initialState,
   });

@@ -1,13 +1,25 @@
-import { Box, Flex, Text, TextField, TextArea } from '@radix-ui/themes';
+import { Box, Flex, Text, TextField, TextArea, IconButton, Tooltip } from '@radix-ui/themes';
+import { Plus } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { updateAeon } from '../../store/aeonsSlice';
+import { updateAeon, addSuggestedModel } from '../../store/aeonsSlice';
 import SectionCard from '../devmenu/SectionCard';
 import { AeonModelSelector } from './AeonModelSelector';
 
 export const AeonBasics = ({ aeonId }: { aeonId: string }) => {
   const dispatch = useAppDispatch();
   const aeon = useAppSelector((s) => s.aeons.aeons[aeonId]);
+  
   if (!aeon) return null;
+
+  const handleAddSuggestedModel = () => {
+    if (!aeon.model?.trim()) return;
+    
+    dispatch(addSuggestedModel({
+      aeonId,
+      modelName: aeon.model,
+      reason: 'Added as suggested model from default',
+    }));
+  };
 
   return (
     <Box width="50%">
@@ -43,7 +55,21 @@ export const AeonBasics = ({ aeonId }: { aeonId: string }) => {
           
           <Flex direction="column" gap="2">
             <Text size="2" weight="medium">Default Model</Text>
-            <AeonModelSelector aeonId={aeonId} />
+            <Flex gap="2" align="end">
+              <Box style={{ flex: 1 }}>
+                <AeonModelSelector aeonId={aeonId} />
+              </Box>
+              <Tooltip content="Add current model to suggested list">
+                <IconButton 
+                  size="2" 
+                  variant="soft"
+                  onClick={handleAddSuggestedModel}
+                  disabled={!aeon.model?.trim()}
+                >
+                  <Plus size={14} />
+                </IconButton>
+              </Tooltip>
+            </Flex>
           </Flex>
         </Flex>
       </SectionCard>
