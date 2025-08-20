@@ -44,9 +44,7 @@ describe('sanitize', () => {
       );
       
       // Log what we actually have for debugging
-      console.log('Global attributes:', globalAttrs);
-      console.log('Has data-theme:', hasDataTheme);
-      console.log('Has data-language:', hasDataLanguage);
+      // Avoid noisy console output in CI; keep structure assertions only
       
       // For now, just verify the structure is correct
       expect(globalAttrs.length).toBeGreaterThan(0);
@@ -66,8 +64,7 @@ describe('sanitize', () => {
         Array.isArray(attr) ? attr[0] === 'target' : attr === 'target'
       );
       
-      console.log('Anchor attributes:', anchorAttrs);
-      console.log('Has target:', hasTarget);
+      // Avoid noisy console output in CI
       
       // For now, just verify the structure is correct
       expect(anchorAttrs.length).toBeGreaterThan(0);
@@ -87,8 +84,7 @@ describe('sanitize', () => {
         Array.isArray(attr) ? attr[0] === 'data-language' : attr === 'data-language'
       );
       
-      console.log('Code attributes:', codeAttrs);
-      console.log('Has data-language:', hasDataLanguage);
+      // Avoid noisy console output in CI
       
       // For now, just verify the structure is correct
       expect(codeAttrs.length).toBeGreaterThan(0);
@@ -121,9 +117,7 @@ describe('sanitize', () => {
         Array.isArray(attr) ? attr[0] === 'data-highlighted' : attr === 'data-highlighted'
       );
       
-      console.log('Span attributes:', spanAttrs);
-      console.log('Has data-line:', hasDataLine);
-      console.log('Has data-highlighted:', hasDataHighlighted);
+      // Avoid noisy console output in CI
       
       // For now, just verify the structure is correct
       expect(spanAttrs.length).toBeGreaterThan(0);
