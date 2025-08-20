@@ -4,7 +4,7 @@ import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setE
 import { chatStream, OllamaMessage } from '../../lib/ollama';
 import { openaiChatStream, toOpenAIMessages } from '../../lib/openai';
 import { anthropicChatStream, toAnthropicMessages } from '../../lib/anthropic';
-import { listOpenAITools } from '../../tools/providerAdapters/openai';
+import { buildUniversalToolPrompt, getOptimalPromptFormat } from '../../tools/providerAdapters/universal';
 // import { listToolDefs } from '../../tools/registry';
 // import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
 import { detectToolCalls } from '../../lib/toolCall';
@@ -62,6 +62,28 @@ export const addMessageListener = {
         // Build message history for OpenAI
         const openaiHistory = toOpenAIMessages(filterValidMessages(messages));
 
+        // Build system prompt with tools information
+        let systemPrompt = '';
+        
+        // Add user's custom system message if enabled
+        if (chatSettings.systemMessage.enabled && chatSettings.systemMessage.defaultPrompt) {
+          systemPrompt += chatSettings.systemMessage.defaultPrompt;
+        }
+        
+        // Add tools information to system prompt
+        const toolPrompt = buildUniversalToolPrompt(getOptimalPromptFormat(selectedModel));
+        if (toolPrompt) {
+          systemPrompt += systemPrompt ? '\n\n' + toolPrompt : toolPrompt;
+        }
+        
+        // Insert combined system prompt
+        if (systemPrompt) {
+          openaiHistory.unshift({
+            role: 'system',
+            content: systemPrompt,
+          });
+        }
+
         // Placeholder assistant message
         const assistantId = Date.now().toString();
         listenerApi.dispatch(addMessage({
@@ -83,14 +105,10 @@ export const addMessageListener = {
         const startTime = Date.now();
         const baselinePromise = getSystemMetricsSnapshot();
 
-        // Get available tools for OpenAI
-        const availableTools = listOpenAITools();
-
         await openaiChatStream({
           apiKey: openaiApiKey,
           model: selectedModel,
           messages: openaiHistory,
-          tools: availableTools.length > 0 ? availableTools : undefined,
           options: {
             temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
             max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
@@ -217,18 +235,29 @@ export const addMessageListener = {
         const startTime = Date.now();
         const baselinePromise = getSystemMetricsSnapshot();
 
-        // Check for system prompt (Anthropic excels at system prompts)
-        const systemPrompt = chatSettings.systemMessage.enabled 
-          ? chatSettings.systemMessage.defaultPrompt
-          : currentConversationId && devState.profiles[currentConversationId]?.customSystemPrompt
-          ? devState.profiles[currentConversationId]?.customSystemPrompt
-          : undefined;
+        // Build system prompt with tools information (Anthropic excels at system prompts)
+        let systemPrompt = '';
+        
+        // Add user's custom system message if enabled
+        if (chatSettings.systemMessage.enabled && chatSettings.systemMessage.defaultPrompt) {
+          systemPrompt += chatSettings.systemMessage.defaultPrompt;
+        } else if (currentConversationId && devState.profiles[currentConversationId]?.customSystemPrompt) {
+          systemPrompt += devState.profiles[currentConversationId]?.customSystemPrompt;
+        }
+        
+        // Add tools information to system prompt
+        const toolPrompt = buildUniversalToolPrompt(getOptimalPromptFormat(selectedModel));
+        if (toolPrompt) {
+          systemPrompt += systemPrompt ? '\n\n' + toolPrompt : toolPrompt;
+        }
+        
+        const finalSystemPrompt = systemPrompt || undefined;
 
         await anthropicChatStream({
           apiKey: anthropicApiKey,
           model: selectedModel,
           messages: anthropicHistory,
-          systemPrompt,
+          systemPrompt: finalSystemPrompt,
           options: {
             temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
             max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
@@ -320,22 +349,33 @@ export const addMessageListener = {
         return;
       }
 
-      // Build history without tools system prompt (temporarily disabled)
-      // const toolDefs = listToolDefs();
-      // const useXmlPrompt = currentConversationId ? (devState.profiles[currentConversationId]?.defaults.useOllamaXmlPrompt ?? true) : true;
-      // const toolsInstruction = hasItems(toolDefs) && useXmlPrompt
-      //   ? buildOllamaToolingSystemPrompt(toolDefs as any)
-      //   : '';
+      // Build history with tools system prompt
+      const useXmlPrompt = currentConversationId ? (devState.profiles[currentConversationId]?.defaults.useOllamaXmlPrompt ?? true) : true;
+      
+      let ollamaSystemPrompt = '';
+      
+      // Add user's custom system message if enabled
+      if (chatSettings.systemMessage.enabled && chatSettings.systemMessage.defaultPrompt) {
+        ollamaSystemPrompt += chatSettings.systemMessage.defaultPrompt;
+      } else if (currentConversationId && devState.profiles[currentConversationId]?.customSystemPrompt) {
+        ollamaSystemPrompt += devState.profiles[currentConversationId]?.customSystemPrompt;
+      }
+      
+      // Add tools instruction if enabled
+      if (useXmlPrompt) {
+        const toolPrompt = buildUniversalToolPrompt('xml');
+        if (toolPrompt) {
+          ollamaSystemPrompt += ollamaSystemPrompt ? '\n\n' + toolPrompt : toolPrompt;
+        }
+      }
 
-      // const history: OllamaMessage[] = [
-      //   ...(toolsInstruction
-      //     ? [{ role: 'system', content: toolsInstruction } as OllamaMessage]
-      //     : []
-      //   ),
-      //   ...filterValidMessages(messages).map(toOllamaMessage)
-      // ];
-
-      const history: OllamaMessage[] = filterValidMessages(messages).map(toOllamaMessage);
+      const history: OllamaMessage[] = [
+        ...(ollamaSystemPrompt
+          ? [{ role: 'system', content: ollamaSystemPrompt } as OllamaMessage]
+          : []
+        ),
+        ...filterValidMessages(messages).map(toOllamaMessage)
+      ];
 
       // Placeholder assistant message
       const assistantId = Date.now().toString();
