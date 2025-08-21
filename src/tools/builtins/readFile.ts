@@ -23,10 +23,11 @@ export const readFileTool: ToolDefinition<
   sideEffects: false,
   
   async execute(args) {
-    const content = await readFile(args.path, 'utf-8');
+    const content = await readFile(args.path);
+    const textContent = new TextDecoder('utf-8').decode(content);
     return {
-      content,
-      bytes: Buffer.byteLength(content, 'utf-8'),
+      content: textContent,
+      bytes: content.length,
     };
   },
 };

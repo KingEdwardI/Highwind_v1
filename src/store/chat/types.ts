@@ -17,6 +17,8 @@ export interface Message {
     netRxBytes?: number;
     netTxBytes?: number;
     bytesReceivedDuringStream?: number;
+    toolExecutions?: number;
+    conversationTurns?: number;
   };
   raw?: unknown[]; // raw streamed chunks for debug/JSON view
   errorDetails?: unknown; // transient diagnostic info

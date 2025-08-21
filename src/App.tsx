@@ -14,7 +14,7 @@ import { PermissionDialog } from "./components/PermissionDialog";
 import { store } from "./store";
 import { createThemeCSS } from "./theme";
 // Note: theme-quarantined.ts contains improved Radix alpha mappings if needed
-import { useAppDispatch, useAppSelector } from "./store/hooks";
+import { useAppSelector } from "./store/hooks";
 // import { markPermissionAsked } from "./store/devSlice";
 import { resolvePermission } from "./components/PermissionDialogController";
 import { StateInspector } from "./components/xray/StateInspector";

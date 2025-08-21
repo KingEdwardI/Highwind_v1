@@ -2,7 +2,6 @@ import { createListenerMiddleware } from '@reduxjs/toolkit';
 import { invokeTool } from './toolSlice';
 import { addMessage, appendToMessageText, updateMessageStatus, setMessageErrorDetails } from './chatSlice';
 import { executeToolViaMcp } from '../tools/mcpBridge';
-import { requestPermission } from '../tools/permissionBridge';
 import { getTool } from '../tools/registry';
 import { logRun } from './devSlice';
 import type { RootState } from './index';
@@ -31,7 +30,8 @@ toolListenerMiddleware.startListening({
       kind: 'tool',
     }));
 
-    const controller = new AbortController();
+    // AbortController for future timeout/cancellation support
+    // const controller = new AbortController();
     
     try {
       // Execute via MCP server (unified tool execution)

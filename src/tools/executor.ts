@@ -18,10 +18,10 @@ export type ToolExecutionResult = {
 export const executeToolByName = async (
   name: string, 
   args: unknown, 
-  ctx: unknown, // legacy context, ignored
+  _ctx: unknown, // legacy context, ignored
   conversationId: string,
-  getState?: unknown, // legacy getState, ignored
-  onPermissionRequest?: unknown // legacy callback, ignored
+  _getState?: unknown, // legacy getState, ignored
+  _onPermissionRequest?: unknown // legacy callback, ignored
 ): Promise<ToolExecutionResult> => {
   // Delegate to MCP-based execution
   return executeToolViaMcp(name, args, { conversationId });
