@@ -2,7 +2,6 @@ import { Flex } from "@radix-ui/themes";
 import { SectionParsed } from "./SectionParsed";
 import { SectionEditSystemPrompt } from "./SectionEditSystemPrompt";
 import { SectionRaw } from "./SectionRaw";
-import { SectionToolCalls } from "./SectionToolCalls";
 import { SectionMeta } from "./SectionMeta";
 import type { Message } from "../../../store/chatSlice";
 
@@ -21,9 +20,6 @@ export const DetailsQuickSystemPrompt = ({ message }: DetailsQuickSystemPromptPr
       
       {/* Raw section (collapsed by default) */}
       <SectionRaw message={message} />
-      
-      {/* Tool calls section (user & assistant) */}
-      <SectionToolCalls message={message} />
       
       {/* General message details */}
       <SectionMeta message={message} />

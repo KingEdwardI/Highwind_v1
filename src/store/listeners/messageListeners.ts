@@ -6,6 +6,7 @@ import { toOpenAIMessages } from '../../lib/openai';
 import { anthropicChatStream, toAnthropicMessages } from '../../lib/anthropic';
 import { listOpenAITools } from '../../tools/providerAdapters/openai';
 import { orchestrateOpenAIToolLoop, orchestrateOllamaToolLoop, type ToolOrchestrationContext } from '../../tools/orchestrator';
+import { createToolResultMessage, createToolErrorMessage } from '../../tools/messageFactory';
 
 // import { listToolDefs } from '../../tools/registry';
 // import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
@@ -105,36 +106,19 @@ export const addMessageListener = {
           onToolComplete: (result) => {
             console.log(`✅ Tool completed: ${result.name} (${result.durationMs}ms)`, result.result);
             
-            // Add tool result message to Redux state for UI display
-            listenerApi.dispatch(addMessage({
-              id: `${assistantId}-tool-${result.id}`,
-              text: `**Tool: ${result.name}** ${result.category ? `(${result.category})` : ''}\n\`\`\`json\n${JSON.stringify(result.result, null, 2)}\n\`\`\``,
-              isUser: false,
-              timestamp: new Date().toISOString(),
-              status: 'sent',
-              model: 'Tool',
-              kind: 'tool',
-              toolCalls: [{
-                name: result.name,
-                args: result.args,
-                raw: `Tool execution: ${result.name}`,
-              }]
-            }));
+            // Add standardized tool result message to Redux state
+            const toolMessage = createToolResultMessage(assistantId, result);
+            listenerApi.dispatch(addMessage(toolMessage));
           },
           onToolError: (error) => {
             console.error(`❌ Tool failed: ${error.name}`, error.message);
             
-            // Add tool error message to Redux state
-            listenerApi.dispatch(addMessage({
-              id: `${assistantId}-tool-error-${Date.now()}`,
-              text: `**Tool Error: ${error.name}**\n${error.message}`,
-              isUser: false,
-              timestamp: new Date().toISOString(),
-              status: 'failed',
-              model: 'Tool',
-              kind: 'tool',
-              errorDetails: error.details
-            }));
+            // Add standardized tool error message to Redux state
+            const errorMessage = createToolErrorMessage(assistantId, error.name, {
+              message: error.message,
+              details: error.details
+            });
+            listenerApi.dispatch(addMessage(errorMessage));
           }
         };
 
@@ -190,6 +174,17 @@ export const addMessageListener = {
               }
             }));
           });
+
+          // Tool detection and execution (if any) - check for additional tool calls in response text
+          const state = listenerApi.getState() as RootState;
+          const fullText = state.chat.messages.find(m => m.id === assistantId)?.text || '';
+          if (fullText) {
+            const toolCalls = detectToolCalls(fullText);
+            if (toolCalls && toolCalls.length > 0) {
+              listenerApi.dispatch(setMessageToolCalls({ id: assistantId, toolCalls }));
+              // Note: OpenAI tool execution is handled by orchestration, but we still want to show detected calls in UI
+            }
+          }
 
           // Mark as completed and clear loading state
           listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'sent' }));
@@ -389,36 +384,19 @@ export const addMessageListener = {
         onToolComplete: (result) => {
           console.log(`✅ Ollama tool completed: ${result.name} (${result.durationMs}ms)`, result.result);
           
-          // Add tool result message to Redux state for UI display
-          listenerApi.dispatch(addMessage({
-            id: `${assistantId}-tool-${result.id}`,
-            text: `**Tool: ${result.name}** ${result.category ? `(${result.category})` : ''}\n\`\`\`json\n${JSON.stringify(result.result, null, 2)}\n\`\`\``,
-            isUser: false,
-            timestamp: new Date().toISOString(),
-            status: 'sent',
-            model: 'Tool',
-            kind: 'tool',
-            toolCalls: [{
-              name: result.name,
-              args: result.args,
-              raw: `Tool execution: ${result.name}`,
-            }]
-          }));
+          // Add standardized tool result message to Redux state
+          const toolMessage = createToolResultMessage(assistantId, result);
+          listenerApi.dispatch(addMessage(toolMessage));
         },
         onToolError: (error) => {
           console.error(`❌ Ollama tool failed: ${error.name}`, error.message);
           
-          // Add tool error message to Redux state
-          listenerApi.dispatch(addMessage({
-            id: `${assistantId}-tool-error-${Date.now()}`,
-            text: `**Tool Error: ${error.name}**\n${error.message}`,
-            isUser: false,
-            timestamp: new Date().toISOString(),
-            status: 'failed',
-            model: 'Tool',
-            kind: 'tool',
-            errorDetails: error.details
-          }));
+          // Add standardized tool error message to Redux state
+          const errorMessage = createToolErrorMessage(assistantId, error.name, {
+            message: error.message,
+            details: error.details
+          });
+          listenerApi.dispatch(addMessage(errorMessage));
         }
       };
 
@@ -491,6 +469,17 @@ export const addMessageListener = {
             }
           }));
         });
+
+        // Tool detection and execution (if any) - check for additional tool calls in response text
+        const state = listenerApi.getState() as RootState;
+        const fullText = state.chat.messages.find(m => m.id === assistantId)?.text || '';
+        if (fullText) {
+          const toolCalls = detectToolCalls(fullText);
+          if (toolCalls && toolCalls.length > 0) {
+            listenerApi.dispatch(setMessageToolCalls({ id: assistantId, toolCalls }));
+            // Note: Ollama tool execution is handled by orchestration, but we still want to show detected calls in UI
+          }
+        }
 
         // Mark as completed and clear loading state
         listenerApi.dispatch(updateMessageStatus({ id: assistantId, status: 'sent' }));

@@ -14,6 +14,19 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
   
   // Parse tool message to extract details
   const parseToolMessage = (text: string) => {
+    // Handle new format: **Tool: name** (category)\n```json\n{result}\n```
+    const newFormatMatch = text.match(/^\*\*Tool:\s*([\w_]+)\*\*(?:\s*\([^)]+\))?\s*\n```json\n([\s\S]*?)\n```$/);
+    if (newFormatMatch) {
+      const [, name, resultStr] = newFormatMatch;
+      try {
+        const result = JSON.parse(resultStr);
+        return { name, result, error: null, status: 'success' as const };
+      } catch {
+        return { name, result: resultStr, error: null, status: 'success' as const };
+      }
+    }
+
+    // Handle legacy formats for backward compatibility
     const successMatch = text.match(/^Tool ([\w_]+) → (.+)$/);
     const errorMatch = text.match(/^Tool ([\w_]+) error → (.+)$/);
     const failedMatch = text.match(/^Tool ([\w_]+) failed: (.+)$/);
@@ -69,8 +82,6 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
     }
   }
   
-  const statusColor = status === 'success' ? 'green' : 
-                     status === 'failed' ? 'red' : 'gray';
   const statusIcon = status === 'success' ? <CheckCircle size={14} /> :
                     status === 'failed' ? <AlertCircle size={14} /> : <Wrench size={14} />;
   
@@ -90,7 +101,7 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
       >
         {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         <Wrench size={14} />
-        <Code size="2">{name}</Code>
+        <Badge size="1" color="orange">{name}</Badge>
         {duration && (
           <>
             <Text size="1" color="gray">—</Text>
@@ -103,7 +114,7 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
         <Text size="1" color="gray">—</Text>
         <Flex align="center" gap="1">
           {statusIcon}
-          <Badge size="1" color={statusColor}>{status}</Badge>
+          <Badge size="1" color="orange">{status}</Badge>
         </Flex>
         {dryRun && (
           <Badge size="1" color="orange" variant="outline">DRY RUN</Badge>
@@ -138,7 +149,7 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
                       {tool.category && (
                         <>
                           <Text color="gray">Category:</Text>
-                          <Badge size="1" color="gray">{tool.category}</Badge>
+                          <Badge size="1" color="orange">{tool.category}</Badge>
                         </>
                       )}
                     </>
@@ -147,7 +158,7 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
                   <Text color="gray">Status:</Text>
                   <Flex align="center" gap="1">
                     {statusIcon}
-                    <Badge size="1" color={statusColor}>{status}</Badge>
+                    <Badge size="1" color="orange">{status}</Badge>
                   </Flex>
                   
                   {duration && (
@@ -160,7 +171,7 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
                   {permission && (
                     <>
                       <Text color="gray">Permission:</Text>
-                      <Badge size="1" color={permission === 'allow' ? 'green' : 'orange'}>
+                      <Badge size="1" color="orange">
                         {permission}
                       </Badge>
                     </>

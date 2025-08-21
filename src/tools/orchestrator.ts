@@ -42,7 +42,18 @@ export interface ToolOrchestrationContext {
 }
 
 /**
- * Execute a single tool and return standardized result with metadata
+ * Create a timeout promise that rejects after the specified duration
+ */
+const createTimeoutPromise = (timeoutMs: number, toolName: string): Promise<never> => {
+  return new Promise((_, reject) => {
+    setTimeout(() => {
+      reject(new Error(`Tool "${toolName}" timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+};
+
+/**
+ * Execute a single tool with timeout and abort handling
  */
 export const executeSingleTool = async (
   name: string,
@@ -51,54 +62,134 @@ export const executeSingleTool = async (
 ): Promise<ToolExecutionResult> => {
   const startTime = Date.now();
   
-  // Get tool metadata for enriched results
+  // Get tool metadata for enriched results and timeout configuration
   const toolDef = getTool(name);
   const category = toolDef?.category;
+  const toolTimeout = toolDef?.timeoutMs || 30000; // Default 30s timeout
   
   // Notify orchestration context of tool start
   context.onToolStart?.(name, args);
   
   try {
-    // Execute via unified MCP bridge
-    const mcpResult = await executeToolViaMcp(name, args, { 
-      conversationId: context.conversationId 
-    });
+    // Create abort controller for this specific tool execution
+    const toolAbortController = new AbortController();
     
-    const result: ToolExecutionResult = {
-      id: `tool-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      name,
-      args,
-      ok: mcpResult.ok,
-      durationMs: mcpResult.durationMs,
-      category,
-      ...(mcpResult.ok 
-        ? { result: mcpResult.result }
-        : { error: mcpResult.error }
-      )
-    };
-    
-    // Notify orchestration context
-    if (result.ok) {
-      context.onToolComplete?.(result);
-    } else {
-      context.onToolError?.({
-        name,
-        message: result.error?.message || 'Tool execution failed',
-        details: result.error?.details
+    // If the orchestration context has an abort signal, forward it
+    if (context.signal) {
+      const contextAbortHandler = () => {
+        toolAbortController.abort();
+      };
+      context.signal.addEventListener('abort', contextAbortHandler);
+      
+      // Clean up listener when tool completes
+      const cleanup = () => {
+        context.signal?.removeEventListener('abort', contextAbortHandler);
+      };
+      
+      // Race between tool execution, timeout, and abort
+      const executionPromise = executeToolViaMcp(name, args, { 
+        conversationId: context.conversationId,
+        signal: toolAbortController.signal
       });
+      
+      const timeoutPromise = createTimeoutPromise(toolTimeout, name);
+      
+      let mcpResult;
+      try {
+        mcpResult = await Promise.race([executionPromise, timeoutPromise]);
+      } finally {
+        cleanup();
+      }
+      
+      const result: ToolExecutionResult = {
+        id: `tool-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name,
+        args,
+        ok: mcpResult.ok,
+        durationMs: Date.now() - startTime,
+        category,
+        ...(mcpResult.ok 
+          ? { result: mcpResult.result }
+          : { error: mcpResult.error }
+        )
+      };
+      
+      // Notify orchestration context
+      if (result.ok) {
+        context.onToolComplete?.(result);
+      } else {
+        context.onToolError?.({
+          name,
+          message: result.error?.message || 'Tool execution failed',
+          details: result.error?.details
+        });
+      }
+      
+      return result;
+    } else {
+      // No context abort signal, just handle timeout
+      const executionPromise = executeToolViaMcp(name, args, { 
+        conversationId: context.conversationId 
+      });
+      
+      const timeoutPromise = createTimeoutPromise(toolTimeout, name);
+      
+      const mcpResult = await Promise.race([executionPromise, timeoutPromise]);
+      
+      const result: ToolExecutionResult = {
+        id: `tool-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        name,
+        args,
+        ok: mcpResult.ok,
+        durationMs: Date.now() - startTime,
+        category,
+        ...(mcpResult.ok 
+          ? { result: mcpResult.result }
+          : { error: mcpResult.error }
+        )
+      };
+      
+      // Notify orchestration context
+      if (result.ok) {
+        context.onToolComplete?.(result);
+      } else {
+        context.onToolError?.({
+          name,
+          message: result.error?.message || 'Tool execution failed',
+          details: result.error?.details
+        });
+      }
+      
+      return result;
     }
     
-    return result;
-    
   } catch (error) {
+    const isTimeout = error instanceof Error && error.message.includes('timed out');
+    const isAborted = error instanceof Error && (error.name === 'AbortError' || error.message.includes('aborted'));
+    
+    let errorMessage = 'Unknown tool execution error';
+    if (isTimeout) {
+      errorMessage = `Tool execution timed out after ${toolTimeout}ms`;
+    } else if (isAborted) {
+      errorMessage = 'Tool execution was cancelled';
+    } else if (error instanceof Error) {
+      errorMessage = error.message;
+    }
+    
     const errorResult: ToolExecutionResult = {
       id: `tool-error-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       name,
       args,
       ok: false,
       error: {
-        message: error instanceof Error ? error.message : 'Unknown tool execution error',
-        details: error instanceof Error ? { name: error.name, stack: error.stack } : error
+        message: errorMessage,
+        details: error instanceof Error ? { 
+          name: error.name, 
+          stack: error.stack,
+          isTimeout,
+          isAborted,
+          configuredTimeout: toolTimeout
+        } : error
       },
       durationMs: Date.now() - startTime,
       category

@@ -88,11 +88,16 @@ let currentConversationId: string | undefined = undefined;
 export const executeToolViaMcp = async (
   name: string, 
   args: unknown, 
-  ctx?: { conversationId?: string }
+  ctx?: { conversationId?: string; signal?: AbortSignal }
 ): Promise<ToolExecutionResult> => {
   const start = Date.now();
   
   try {
+    // Check if already aborted before starting
+    if (ctx?.signal?.aborted) {
+      throw new Error('Tool execution aborted before starting');
+    }
+
     const server = getMcpServer();
     await server.init();
 
@@ -102,8 +107,19 @@ export const executeToolViaMcp = async (
     // Normalize tool name: prefer last segment when namespacing with dots
     const normalizedName = name.includes('.') ? name.split('.').pop() || name : name;
 
-    // Execute via MCP server
-    const response = await server.handleRequest({
+    // Create a promise that rejects if aborted
+    const abortPromise = ctx?.signal ? new Promise<never>((_, reject) => {
+      const abortHandler = () => {
+        reject(new Error('Tool execution aborted'));
+      };
+      ctx.signal!.addEventListener('abort', abortHandler);
+      
+      // Clean up listener if execution completes first
+      return () => ctx.signal!.removeEventListener('abort', abortHandler);
+    }) : null;
+
+    // Execute via MCP server, racing with abort signal if provided
+    const executionPromise = server.handleRequest({
       jsonrpc: '2.0',
       id: `exec-${Date.now()}`,
       method: 'tools/call',
@@ -112,6 +128,10 @@ export const executeToolViaMcp = async (
         arguments: args,
       },
     });
+
+    const response = abortPromise 
+      ? await Promise.race([executionPromise, abortPromise])
+      : await executionPromise;
 
     const durationMs = Date.now() - start;
 

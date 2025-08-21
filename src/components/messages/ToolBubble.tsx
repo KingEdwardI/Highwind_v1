@@ -29,23 +29,25 @@ const getStatusIcon = (status: string) => {
   }
 };
 
-const getStatusColor = (status: string): "gray" | "blue" | "green" | "red" => {
-  switch (status) {
-    case 'running':
-      return 'blue';
-    case 'success':
-      return 'green';
-    case 'failed':
-      return 'red';
-    default:
-      return 'gray';
-  }
-};
+
 
 export const ToolBubble = ({ message }: MessageRendererProps) => {
   
-  // Parse tool message format: "Tool name → {result}" or "Tool name error → message"
+  // Parse tool message format: "**Tool: name** (category)\n```json\n{result}\n```" 
   const parseToolMessage = (text: string) => {
+    // Handle new format: **Tool: name** (category)\n```json\n{result}\n```
+    const newFormatMatch = text.match(/^\*\*Tool:\s*([\w_]+)\*\*(?:\s*\([^)]+\))?\s*\n```json\n([\s\S]*?)\n```$/);
+    if (newFormatMatch) {
+      const [, name, resultStr] = newFormatMatch;
+      try {
+        const result = JSON.parse(resultStr);
+        return { name, result, error: null };
+      } catch {
+        return { name, result: resultStr, error: null };
+      }
+    }
+
+    // Handle legacy formats for backward compatibility
     const successMatch = text.match(/^Tool ([\w_]+) → (.+)$/);
     const errorMatch = text.match(/^Tool ([\w_]+) error → (.+)$/);
     const failedMatch = text.match(/^Tool ([\w_]+) failed: (.+)$/);
@@ -94,7 +96,6 @@ export const ToolBubble = ({ message }: MessageRendererProps) => {
 
   const Icon = getCategoryIcon(tool?.category);
   const StatusIcon = getStatusIcon(status);
-  const statusColor = getStatusColor(status);
   
   const hasArgs: boolean = (() => {
     if (args === null || args === undefined) return false;
@@ -120,7 +121,7 @@ export const ToolBubble = ({ message }: MessageRendererProps) => {
 
   const badges = [
     // Initiator badge
-    <Badge key="initiator" size="1" variant="soft" color={message.isUser ? "green" : "blue"}>
+    <Badge key="initiator" size="1" variant="soft" color="orange">
       <Flex align="center" gap="1">
         {message.isUser ? <User size={8} /> : <Bot size={8} />}
         <Text size="1">{message.isUser ? 'user' : 'assistant'}</Text>
@@ -128,12 +129,12 @@ export const ToolBubble = ({ message }: MessageRendererProps) => {
     </Badge>,
     // Duration badge
     ...(duration !== undefined ? [
-      <Badge key="duration" size="1" variant="soft" color="gray">
+      <Badge key="duration" size="1" variant="soft" color="orange">
         <Text size="1">{duration}ms</Text>
       </Badge>
     ] : []),
     // Status badge
-    <Badge key="status" size="1" variant="soft" color={statusColor}>
+    <Badge key="status" size="1" variant="soft" color="orange">
       <Flex align="center" justify="center">
         <StatusIcon size={10} className={status === 'running' ? 'animate-spin' : ''} />
       </Flex>

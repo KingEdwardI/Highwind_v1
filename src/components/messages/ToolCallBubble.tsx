@@ -1,7 +1,8 @@
 import { Box, Card, Flex, Text, Badge, Code } from '@radix-ui/themes';
 import * as Collapsible from '@radix-ui/react-collapsible';
-import { ChevronDown, ChevronRight, Wrench, Clock, CheckCircle, XCircle, Loader } from 'lucide-react';
+import { ChevronDown, ChevronRight, Wrench, Clock, CheckCircle, XCircle, Loader, FileText, Database, Globe, Shield } from 'lucide-react';
 import { useState } from 'react';
+import { getTool } from '../../tools/registry';
 
 interface ToolCallBubbleProps {
   toolName: string;
@@ -18,7 +19,16 @@ const getCategoryIcon = (category?: string) => {
     case 'system':
       return Clock;
     case 'text':
-      return Wrench;
+      return FileText;
+    case 'data':
+    case 'database':
+      return Database;
+    case 'network':
+    case 'web':
+      return Globe;
+    case 'security':
+    case 'auth':
+      return Shield;
     default:
       return Wrench;
   }
@@ -61,7 +71,15 @@ export const ToolCallBubble = ({
 }: ToolCallBubbleProps) => {
   const [expanded, setExpanded] = useState(false);
   
-  const Icon = getCategoryIcon(category);
+  // Get enhanced metadata from tool registry
+  const toolDef = getTool(toolName);
+  const displayName = toolDef?.title || toolName;
+  const displayCategory = category || toolDef?.category;
+  const description = toolDef?.description;
+  const scopes = toolDef?.scopes;
+  const sideEffects = toolDef?.sideEffects;
+  
+  const Icon = getCategoryIcon(displayCategory);
   const StatusIcon = getStatusIcon(status);
   const statusColor = getStatusColor(status);
   
@@ -105,8 +123,14 @@ export const ToolCallBubble = ({
           <Icon size={14} style={{ color: 'var(--gray-10)' }} />
           
           <Text size="1" weight="medium" style={{ fontFamily: 'monospace' }}>
-            {toolName}
+            {displayName}
           </Text>
+          
+          {displayCategory && (
+            <Badge size="1" variant="soft" color="gray">
+              {displayCategory}
+            </Badge>
+          )}
 
           {/* Compact args preview */}
           {hasArgs && !expanded && (
@@ -148,6 +172,34 @@ export const ToolCallBubble = ({
         <Collapsible.Root open={expanded}>
           <Collapsible.Content>
             <Box style={{ marginTop: '8px', paddingLeft: '20px' }}>
+              {/* Tool Description */}
+              {description && (
+                <Box style={{ marginBottom: '8px' }}>
+                  <Text size="1" color="gray" weight="medium">Description</Text>
+                  <Text size="1" style={{ display: 'block', marginTop: '2px', color: 'var(--gray-11)' }}>
+                    {description}
+                  </Text>
+                </Box>
+              )}
+
+              {/* Tool Metadata */}
+              {(scopes || sideEffects !== undefined) && (
+                <Box style={{ marginBottom: '8px' }}>
+                  <Flex gap="1" wrap="wrap">
+                    {scopes && scopes.map(scope => (
+                      <Badge key={scope} size="1" variant="soft" color="blue">
+                        {scope}
+                      </Badge>
+                    ))}
+                    {sideEffects && (
+                      <Badge size="1" variant="soft" color="orange">
+                        side effects
+                      </Badge>
+                    )}
+                  </Flex>
+                </Box>
+              )}
+
               {/* Arguments */}
               {hasArgs && (
                 <Box style={{ marginBottom: '8px' }}>

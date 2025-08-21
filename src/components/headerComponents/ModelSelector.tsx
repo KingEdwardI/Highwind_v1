@@ -32,10 +32,10 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
 
   // Find the last message with a model field in the current conversation
   const getLastActiveMessageModel = useMemo(() => {
-    // Look for the most recent message that has a valid, non-error model
+    // Look for the most recent message that has a valid, non-error, non-tool model
     for (let i = messages.length - 1; i >= 0; i--) {
       const message = messages[i];
-      if (message.model && message.model !== 'Error') {
+      if (message.model && message.model !== 'Error' && message.model !== 'Tool') {
         return message.model;
       }
     }
