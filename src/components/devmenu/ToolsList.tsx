@@ -81,6 +81,12 @@ const ToolsList = ({ isToolEnabled, getToolPermission, onToggle, onPermissionCha
                     {tool.conversationRole && <Badge variant="soft" size="1">{tool.conversationRole}</Badge>}
                     {tool.requiresArgs && <Badge variant="soft" size="1">requires args</Badge>}
                   </Flex>
+                  <Flex align="center" gap="2" wrap="wrap" style={{ marginBottom: 6 }}>
+                    {(tool.scopes || []).map((s) => (
+                      <Badge key={s} variant="soft" size="1">{s}</Badge>
+                    ))}
+                    {tool.sideEffects === false && <Badge variant="soft" size="1">no side effects</Badge>}
+                  </Flex>
                   <Flex align="center" gap="2" style={{ marginBottom: 6 }}>
                     <Button size="1" variant="soft" onClick={(e) => {
                       e.stopPropagation();

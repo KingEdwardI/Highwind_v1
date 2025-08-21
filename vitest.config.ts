@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': '/src',
+      '@highwind/tools': '/packages/tools/dist',
+      '@highwind/mcp-server': '/packages/mcp-server/dist',
     },
   },
 });

@@ -3,7 +3,7 @@
  * This allows Claude Desktop, HTTP clients, and other MCP clients to use your tools
  */
 
-import { getMcpServerInstance, setMcpPermissionHandler } from '../tools/mcpBridge';
+import { getMcpServerInstance } from '../tools/mcpBridge';
 
 /**
  * Start MCP server for external access
@@ -12,30 +12,7 @@ import { getMcpServerInstance, setMcpPermissionHandler } from '../tools/mcpBridg
 export const startMcpService = async () => {
   const server = getMcpServerInstance();
   
-  // Set up permission handler for external clients
-  setMcpPermissionHandler(async (toolName, scopes) => {
-    // For external clients, we can be more permissive with safe operations
-    const safeScopePatterns = [
-      'time:read',
-      'math:*', 
-      'echo:*',
-      'fs:read', // Only reading files
-    ];
-    
-    const isAllowed = scopes.every(scope => 
-      safeScopePatterns.some(pattern => 
-        pattern === scope || (pattern.endsWith(':*') && scope.startsWith(pattern.slice(0, -1)))
-      )
-    );
-    
-    console.log(`🔐 External MCP permission check: ${toolName} (${scopes.join(', ')}) -> ${isAllowed ? 'ALLOW' : 'DENY'}`);
-    
-    return {
-      allow: isAllowed,
-      remember: true,
-      reason: isAllowed ? 'Safe operation for external client' : 'Requires explicit approval'
-    };
-  });
+  // Permission handler is now centralized via PermissionBridge; nothing to wire here
 
   await server.init();
   console.log('🚀 MCP Server ready for external clients');

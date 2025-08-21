@@ -3,11 +3,11 @@ import { Box, Theme } from "@radix-ui/themes";
 import { Provider } from "react-redux";
 import "@radix-ui/themes/styles.css";
 import "./App.css";
-import { SideMenu } from "./components/Sidebar";
+import { SideMenu } from "./components/sidebarComponents";
 import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
 import { ChatArea } from "./components/messages/ChatArea";
-import { ChatInput } from "./components/ChatInput";
+import { ChatInput } from "./components/chatInputComponents";
 import { AeonEditor } from "./components/aeonEditor";
 import { SettingsPage } from "./components/settingsComponents";
 import { PermissionDialog } from "./components/PermissionDialog";
@@ -15,21 +15,18 @@ import { store } from "./store";
 import { createThemeCSS } from "./theme";
 // Note: theme-quarantined.ts contains improved Radix alpha mappings if needed
 import { useAppDispatch, useAppSelector } from "./store/hooks";
-import { markPermissionAsked } from "./store/devSlice";
-import { setPermissionHandler } from "./tools/permissionBridge";
+// import { markPermissionAsked } from "./store/devSlice";
+import { resolvePermission } from "./components/PermissionDialogController";
 import { StateInspector } from "./components/xray/StateInspector";
 import { XRayKeyboardShortcuts } from "./components/xray/XRayKeyboardShortcuts";
+import type { PermissionQuery } from '@highwind/mcp-server';
 
 function AppContent() {
-  const [permissionRequest, setPermissionRequest] = useState<{
-    toolName: string;
-    toolDescription?: string;
-    resolve: (granted: boolean) => void;
-  } | null>(null);
+  const [permissionRequest, setPermissionRequest] = useState<PermissionQuery | null>(null);
   const [crashNow, setCrashNow] = useState(false);
   
-  const dispatch = useAppDispatch();
-  const currentConversationId = useAppSelector(state => state.chat.currentConversationId);
+  // const dispatch = useAppDispatch();
+  // const currentConversationId = useAppSelector(state => state.chat.currentConversationId);
 
   useEffect(() => {
     // Apply custom theme CSS on component mount
@@ -37,10 +34,16 @@ function AppContent() {
     
     // Test Redux action to verify DevTools
     console.log('Testing Redux action...');
-    // Register permission handler bridge
-    setPermissionHandler((toolName, description) => new Promise<boolean>((resolve) => {
-      setPermissionRequest({ toolName, toolDescription: description, resolve });
-    }));
+    
+    // Wire up the permission dialog controller
+    window.showPermissionDialog = (query: PermissionQuery) => {
+      setPermissionRequest(query);
+    };
+    
+    // Cleanup
+    return () => {
+      delete window.showPermissionDialog;
+    };
   }, []);
 
   // Dev hotkey: Ctrl+Shift+F7 to intentionally crash the UI
@@ -62,17 +65,10 @@ function AppContent() {
 
 
 
-  const handlePermissionDecision = (granted: boolean, rememberChoice: boolean) => {
-    if (permissionRequest && currentConversationId) {
-      // Mark permission as asked if user wants to remember choice
-      if (rememberChoice) {
-        dispatch(markPermissionAsked({
-          conversationId: currentConversationId,
-          toolName: permissionRequest.toolName
-        }));
-      }
-      
-      permissionRequest.resolve(granted);
+  const handlePermissionDecision = (decision: 'allow' | 'deny', rememberGlobal: boolean, rememberConversation: boolean) => {
+    if (permissionRequest) {
+      // Resolve the permission via the controller
+      resolvePermission(decision, rememberGlobal, rememberConversation);
       setPermissionRequest(null);
     }
   };
@@ -148,7 +144,7 @@ function AppContent() {
         <PermissionDialog
           isOpen={true}
           toolName={permissionRequest.toolName}
-          toolDescription={permissionRequest.toolDescription}
+          toolDescription={permissionRequest.reason}
           onDecision={handlePermissionDecision}
         />
       )}

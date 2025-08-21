@@ -12,6 +12,7 @@ import { registerBuiltinTools } from '../tools/registerBuiltins';
 import { aeonsSlice } from './aeonsSlice.ts';
 import { uiSlice } from './uiSlice.ts';
 import { loadAeonsFromStorage } from './listeners/aeonsListeners.ts';
+import permissionSlice from './permissionSlice.ts';
 
 export const store = configureStore({
   reducer: {
@@ -22,6 +23,7 @@ export const store = configureStore({
     dev: devSlice.reducer,
     aeons: aeonsSlice.reducer,
     ui: uiSlice.reducer,
+    permissions: permissionSlice,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

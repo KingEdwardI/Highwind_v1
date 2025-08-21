@@ -208,9 +208,13 @@ export const aeonsSlice = createSlice({
       if (!aeon) return;
       
       const { temperature, maxTokens, topP } = aeon.profile.modelParams;
-      
-      // Compute smart defaults based on current core parameters
-      const smartDefaults = computeSmartDefaults(temperature, maxTokens, topP);
+
+      // Compute smart defaults based on current core parameters (with sane fallbacks)
+      const smartDefaults = computeSmartDefaults(
+        Number.isFinite(temperature) ? temperature : 0.7,
+        Number.isFinite(maxTokens) ? maxTokens : 2048,
+        Number.isFinite(topP) ? topP : 0.9,
+      );
       
       aeon.profile = {
         ...aeon.profile,

@@ -1,14 +1,15 @@
 // Main chat input wrapper component
 
 import { Box, Flex, TextArea, Button, Tooltip } from "@radix-ui/themes";
-import { Send } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { useState } from "react";
-import { useAppSelector } from "../../store/hooks";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { useDebounce } from "../../hooks/useDebounce";
 import { CommandMenu, useCommandItems } from "../CommandMenu";
 import { CommandInspector } from "../CommandInspector";
 import { useMessageHandler } from "./MessageHandler";
 import { hasItems, isOpenAIModel, isAnthropicModel } from "../../lib/ramda-utils";
+import { cancelResponse } from "../../store/chatSlice";
 
 export const ChatInput = () => {
   const [message, setMessage] = useState("");
@@ -16,6 +17,7 @@ export const ChatInput = () => {
   const [menuIndex, setMenuIndex] = useState(0);
   const [inspector, setInspector] = useState<{ name: string; description?: string } | null>(null);
   
+  const dispatch = useAppDispatch();
   const { selectedModel, isLoading, activeAbortId } = useAppSelector((state) => state.chat);
   const { ollamaModels } = useAppSelector((state) => state.models);
   const { openaiApiKey, anthropicApiKey } = useAppSelector((state) => state.settings.settings.credentials);
@@ -58,6 +60,12 @@ export const ChatInput = () => {
       handleSendMessage(message);
       setMessage("");
       setShowMenu(false);
+    }
+  };
+
+  const onCancel = () => {
+    if (activeAbortId) {
+      dispatch(cancelResponse());
     }
   };
 
@@ -157,16 +165,30 @@ export const ChatInput = () => {
           }}
           rows={1}
         />
-        <Tooltip content={disabledReason || "Send message"}>
-          <Button
-            onClick={onSend}
-            disabled={!canSend}
-            size="3"
-            style={{ alignSelf: "flex-end" }}
-          >
-            <Send size={16} />
-          </Button>
-        </Tooltip>
+        {activeAbortId ? (
+          <Tooltip content="Cancel generation">
+            <Button
+              onClick={onCancel}
+              size="3"
+              color="red"
+              variant="soft"
+              style={{ alignSelf: "flex-end" }}
+            >
+              <X size={16} />
+            </Button>
+          </Tooltip>
+        ) : (
+          <Tooltip content={disabledReason || "Send message"}>
+            <Button
+              onClick={onSend}
+              disabled={!canSend}
+              size="3"
+              style={{ alignSelf: "flex-end" }}
+            >
+              <Send size={16} />
+            </Button>
+          </Tooltip>
+        )}
       </Flex>
     </Box>
   );

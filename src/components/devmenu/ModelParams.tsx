@@ -116,13 +116,13 @@ export const ModelParams = ({ conversationId }: ModelParamsProps) => {
             onChange={(e) => {
               const parsed = parseInt(e.target.value, 10);
               const clamped = Number.isFinite(parsed)
-                ? Math.max(1, Math.min(1_000_000, parsed))
+                ? Math.max(1, Math.min(10_000_000, parsed))
                 : devState.globalDefaults.modelParams.maxTokens;
               handleMaxTokensChange(clamped);
             }}
             style={{ width: 96 }}
             min="1"
-            max="4000"
+            max="10000000"
           />
         </Flex>
         

@@ -1,8 +1,9 @@
 import type { RootState } from '../store';
+import { buildUniversalToolPrompt, getOptimalPromptFormat } from '../tools/providerAdapters/universal';
 
 /**
  * Get the current system prompt for a conversation
- * Priority: custom override > (temporarily no generated tooling prompt)
+ * Priority: custom override > generated tooling prompt
  */
 export const getCurrentSystemPrompt = (state: RootState, conversationId: string | null): string => {
   if (!conversationId) return '';
@@ -14,7 +15,15 @@ export const getCurrentSystemPrompt = (state: RootState, conversationId: string 
     return devProfile.customSystemPrompt;
   }
   
-  // Temporarily disable tools-generated system prompt
+  // Generate tools system prompt based on current model
+  const selectedModel = state.chat.selectedModel;
+  const useXmlPrompt = devProfile.defaults.useOllamaXmlPrompt;
+  
+  // Only generate tool prompt if XML prompting is enabled
+  if (useXmlPrompt) {
+    return buildUniversalToolPrompt(getOptimalPromptFormat(selectedModel));
+  }
+  
   return '';
 };
 

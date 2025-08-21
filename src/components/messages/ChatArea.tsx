@@ -80,9 +80,11 @@ export const ChatArea = () => {
         flex: 1,
         minHeight: 0,
         padding: "12px var(--space-page-x) 0 var(--space-page-x)",
-        position: 'relative'
+         paddingRight: "var(--gutter-scrollbar)",
+         position: 'relative',
+         maxWidth: "calc(100vw - 240px)",
       }}>
-        <ScrollArea ref={scrollRootRef} scrollbars="vertical" type="auto" style={{ height: "100%", paddingRight: "var(--gutter-scrollbar)" }} className="chat-scroll">
+        <ScrollArea ref={scrollRootRef} scrollbars="vertical" type="auto" style={{ height: "100%", overflow: "hidden" }} className="chat-scroll">
           {messages.length === 0 ? (
             <EmptyState />
           ) : (

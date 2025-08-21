@@ -1,4 +1,4 @@
-import { Text, Box, Flex, Spinner, Button } from "@radix-ui/themes";
+import { Text, Flex, Spinner, Button, Card } from "@radix-ui/themes";
 import { Brain, ChevronUp } from "lucide-react";
 import { useRef, type CSSProperties } from "react";
 
@@ -38,13 +38,11 @@ export const ThinkingBlock = ({ content, isIncomplete = false, style }: Thinking
           <Spinner size="1" style={{ marginLeft: 2 }} />
         )}
       </summary>
-      <Box 
+      <Card 
+        size="2"
+        variant="surface"
         style={{ 
           marginTop: 8,
-          padding: '12px',
-          backgroundColor: 'color-mix(in oklab, var(--gray-3) 60%, transparent)',
-          border: '1px solid var(--gray-6)',
-          borderRadius: 8,
           borderLeft: `3px solid var(${isIncomplete ? '--accent-9' : '--gray-8'})`
         }}
       >
@@ -74,7 +72,7 @@ export const ThinkingBlock = ({ content, isIncomplete = false, style }: Thinking
             </Button>
           </Flex>
         </Flex>
-      </Box>
+      </Card>
     </details>
   );
 };

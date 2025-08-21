@@ -41,6 +41,7 @@ export interface DevProfile {
     ms: number;
   }>;
   customSystemPrompt?: string;                      // per-conversation custom system prompt override
+  toolsHash?: string;                               // cached hash of tools + dev settings for prompt invalidation
 }
 
 export interface DevState {
@@ -169,11 +170,15 @@ export const computeSmartDefaults = (
   maxTokens: number, 
   topP: number
 ): Partial<DevProfile['modelParams']> => {
-  const contextLength = computeOptimalContextLength(maxTokens);
+  const safeTemp = Number.isFinite(temperature) ? temperature : 0.7;
+  const safeMax = Number.isFinite(maxTokens) ? maxTokens : 2048;
+  const safeTopP = Number.isFinite(topP) ? topP : 0.9;
+
+  const contextLength = computeOptimalContextLength(safeMax);
   const repeatLastN = computeOptimalRepeatLastN(contextLength);
-  const mirostatTau = computeOptimalMirostatTau(temperature);
-  const tfsZ = computeOptimalTfsZ(temperature, topP);
-  const repeatPenalty = computeOptimalRepeatPenalty(temperature);
+  const mirostatTau = computeOptimalMirostatTau(safeTemp);
+  const tfsZ = computeOptimalTfsZ(safeTemp, safeTopP);
+  const repeatPenalty = computeOptimalRepeatPenalty(safeTemp);
 
   return {
     numCtx: contextLength,
@@ -269,6 +274,18 @@ export const devSlice = createSlice({
         state.askedPermissions[conversationId] = {};
       }
       state.askedPermissions[conversationId][toolName] = true;
+    },
+    
+    updateToolsHash: (state, action: PayloadAction<{ 
+      conversationId: string; 
+      toolsHash: string 
+    }>) => {
+      const { conversationId, toolsHash } = action.payload;
+      const profile = state.profiles[conversationId] || createDefaultProfile();
+      state.profiles[conversationId] = {
+        ...profile,
+        toolsHash,
+      };
     },
     
     resetProfile: (state, action: PayloadAction<string>) => {
@@ -367,6 +384,7 @@ export const {
   setToolEnabled,
   setToolPermission,
   markPermissionAsked,
+  updateToolsHash,
   resetProfile,
   resetDefaults,
   updateDefaults,

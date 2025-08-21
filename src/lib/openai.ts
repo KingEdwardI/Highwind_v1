@@ -30,12 +30,14 @@ export type OpenAIStreamParams = {
   model: string;
   messages: OpenAIMessage[];
   tools?: ChatCompletionTool[];
+  tool_choice?: 'auto' | 'none';
   options?: OpenAIChatOptions;
   signal?: AbortSignal;
   onDelta: (text: string) => void;
   onDone: (summary: { totalDurationMs?: number; promptTokens?: number; completionTokens?: number; bytesReceived?: number; functionCalls?: OpenAIFunctionCall[] }) => void;
   onError: (error: unknown) => void;
   onRawChunk?: (chunk: unknown) => void;
+  onToolCall?: (call: OpenAIFunctionCall) => Promise<void>;
 };
 
 // Transform our message format to OpenAI's format
@@ -50,12 +52,14 @@ export const openaiChatStream = async ({
   model, 
   messages, 
   tools,
+  tool_choice = 'auto',
   options = {}, 
   signal, 
   onDelta, 
   onDone, 
   onError, 
-  onRawChunk 
+  onRawChunk,
+  onToolCall
 }: OpenAIStreamParams): Promise<void> => {
   let client: OpenAI;
   let totalBytes = 0;
@@ -77,6 +81,7 @@ export const openaiChatStream = async ({
       messages: openaiMessages,
       stream: true,
       tools: tools && tools.length > 0 ? tools : undefined,
+      tool_choice: tools && tools.length > 0 ? tool_choice : undefined,
       temperature: options.temperature,
       max_tokens: options.max_tokens,
       top_p: options.top_p,
@@ -114,7 +119,7 @@ export const openaiChatStream = async ({
         onDelta(choice.delta.content);
       }
 
-      // Track function calls if present (for x-ray view)
+      // Track function calls if present
       if (choice?.delta?.tool_calls) {
         for (const toolCall of choice.delta.tool_calls) {
           if (toolCall.id && toolCall.function) {
@@ -130,6 +135,19 @@ export const openaiChatStream = async ({
                 name: toolCall.function.name || '',
                 arguments: toolCall.function.arguments || '',
               });
+            }
+          }
+        }
+      }
+
+      // Check if we have a complete tool call that needs execution
+      if (choice?.finish_reason === 'tool_calls' && functionCalls.length > 0 && onToolCall) {
+        for (const call of functionCalls) {
+          if (call.name && call.arguments) {
+            try {
+              await onToolCall(call);
+            } catch (error) {
+              console.error('Tool execution failed:', error);
             }
           }
         }

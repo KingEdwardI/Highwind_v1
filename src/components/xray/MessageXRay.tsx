@@ -1,9 +1,8 @@
-import { Box, Button, Card, Flex, Text, TextArea, Badge, Code } from "@radix-ui/themes";
-import { Edit2, ChevronDown, ChevronUp, Save, X, Hash } from "lucide-react";
-import { useState } from "react";
+import { Box, Button, Card, Flex, Text, Badge, Code } from "@radix-ui/themes";
+import { ChevronDown, ChevronUp, Hash } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { toggleMessageExpanded, type UIState } from "../../store/uiSlice";
-import { devUpdateMessage, type Message } from "../../store/chatSlice";
+import { type Message } from "../../store/chatSlice";
 
 interface MessageXRayProps {
   message: Message;
@@ -16,21 +15,22 @@ export const MessageXRay = ({ message }: MessageXRayProps) => {
   const isExpanded = useAppSelector((state: { ui: UIState }) => 
     state.ui.xrayMode.expandedMessages.includes(message.id)
   );
-  const [editing, setEditing] = useState(false);
-  const [editText, setEditText] = useState(message.text);
-  
-  const handleSaveEdit = () => {
-    dispatch(devUpdateMessage({ 
-      id: message.id, 
-      changes: { text: editText } 
-    }));
-    setEditing(false);
-  };
-  
-  const handleCancelEdit = () => {
-    setEditText(message.text);
-    setEditing(false);
-  };
+  // Editing functionality temporarily disabled due to TypeScript issues
+  // const [editing, setEditing] = useState(false);
+  // const [editText, setEditText] = useState(message.text);
+  // 
+  // const handleSaveEdit = () => {
+  //   dispatch(devUpdateMessage({ 
+  //     id: message.id, 
+  //     changes: { text: editText } 
+  //   }));
+  //   setEditing(false);
+  // };
+  // 
+  // const handleCancelEdit = () => {
+  //   setEditText(message.text);
+  //   setEditing(false);
+  // };
   
   const estimateTokens = (text: string): number => {
     // Rough estimate: ~4 chars per token
@@ -74,14 +74,15 @@ export const MessageXRay = ({ message }: MessageXRayProps) => {
         </Flex>
         
         <Flex gap="1">
-          <Button 
+          {/* Edit button temporarily disabled */}
+          {/* <Button 
             size="1" 
             variant="ghost"
             onClick={() => setEditing(true)}
             disabled={editing}
           >
             <Edit2 size={12} />
-          </Button>
+          </Button> */}
           <Button 
             size="1" 
             variant="ghost"
@@ -165,34 +166,8 @@ export const MessageXRay = ({ message }: MessageXRayProps) => {
                 )}
               </Flex>
             </Flex>
-            
-            {/* Message editor */}
-            {editing && (
-              <Flex direction="column" gap="2">
-                <Text size="2" weight="bold">Edit Message</Text>
-                <TextArea
-                  value={editText}
-                  onChange={(e) => setEditText(e.target.value)}
-                  rows={4}
-                  style={{ fontFamily: 'var(--font-family)', fontSize: '12px' }}
-                />
-                <Flex gap="2">
-                  <Button size="1" onClick={handleSaveEdit}>
-                    <Save size={12} />
-                    Save
-                  </Button>
-                  <Button size="1" variant="soft" onClick={handleCancelEdit}>
-                    <X size={12} />
-                    Cancel
-                  </Button>
-                </Flex>
-              </Flex>
-            )}
-            
-            {/* Raw chunks display temporarily disabled due to TypeScript issues */}
-            {/* TODO: Fix TypeScript issue with unknown[] type in JSX */}
-            
-            {message.status === 'failed' && message.errorDetails && (
+
+            {message.status === 'failed' && message.errorDetails ? (
               <Flex direction="column" gap="2">
                 <Text size="2" weight="bold" color="red">Error Details</Text>
                 <Box style={{ 
@@ -205,7 +180,7 @@ export const MessageXRay = ({ message }: MessageXRayProps) => {
                   <pre>{JSON.stringify(message.errorDetails, null, 2)}</pre>
                 </Box>
               </Flex>
-            )}
+            ) : null}
           </Flex>
         </Card>
       )}

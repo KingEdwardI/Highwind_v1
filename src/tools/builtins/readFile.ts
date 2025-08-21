@@ -1,4 +1,4 @@
-import { readFile } from 'fs/promises';
+import { readFile } from '@tauri-apps/plugin-fs';
 import { z } from 'zod';
 import type { ToolDefinition } from '../types';
 

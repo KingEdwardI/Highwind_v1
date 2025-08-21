@@ -20,6 +20,8 @@ vi.mock('@radix-ui/themes', async () => {
 // Mock the dependencies
 vi.mock('../../../store/hooks', () => ({
   useAppSelector: vi.fn(),
+  // Provide a no-op dispatch function by default
+  useAppDispatch: () => vi.fn(),
 }));
 
 vi.mock('../../../hooks/useDebounce', () => ({

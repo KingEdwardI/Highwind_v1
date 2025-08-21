@@ -62,6 +62,7 @@ export const chatStream = async ({ baseUrl, model, messages, options, signal, on
     let totalBytes = 0;
 
     const summary: { totalDurationMs?: number; promptEvalCount?: number; evalCount?: number } = {};
+    let thinkingOpen = false;
 
     while (true) {
       const { value, done } = await reader.read();
@@ -77,10 +78,30 @@ export const chatStream = async ({ baseUrl, model, messages, options, signal, on
           const json = JSON.parse(line) as Record<string, unknown>;
           if (onRawLine) onRawLine(json);
           const jsonRecord = json as Record<string, unknown>;
-          if (jsonRecord.message && typeof (jsonRecord.message as Record<string, unknown>)?.content === 'string') {
-            onDelta((jsonRecord.message as Record<string, unknown>).content as string);
+          const messageObj = jsonRecord.message as Record<string, unknown> | undefined;
+          const content = typeof messageObj?.content === 'string' ? (messageObj?.content as string) : '';
+          const thinking = typeof messageObj?.thinking === 'string' ? (messageObj?.thinking as string) : '';
+
+          // Stream thinking tokens wrapped in <think> ... </think> so UI can render them
+          if (thinking) {
+            if (!thinkingOpen) {
+              onDelta(`<think>${thinking}`);
+              thinkingOpen = true;
+            } else {
+              onDelta(thinking);
+            }
           }
+          // Stream visible content tokens normally
+          if (content) {
+            onDelta(content);
+          }
+
           if (jsonRecord.done) {
+            // Close any open thinking block
+            if (thinkingOpen) {
+              onDelta(`</think>`);
+              thinkingOpen = false;
+            }
             const d = jsonRecord;
             if (typeof d.total_duration === 'number') summary.totalDurationMs = d.total_duration / 1_000_000;
             if (typeof d.prompt_eval_count === 'number') summary.promptEvalCount = d.prompt_eval_count;

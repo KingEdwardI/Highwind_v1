@@ -1,10 +1,11 @@
 // System prompt injection dialog component
 
 import { Dialog, Button, TextArea, Flex } from "@radix-ui/themes";
-import { Syringe } from "lucide-react";
+import { Syringe, Wrench } from "lucide-react";
 import { useState } from "react";
-import { useAppDispatch } from "../../store/hooks";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { insertSystemMessage } from "../../store/chatSlice";
+import { getCurrentSystemPrompt } from "../../lib/systemPrompt";
 
 interface SystemPromptDialogProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ interface SystemPromptDialogProps {
 export const SystemPromptDialog = ({ isOpen, onOpenChange }: SystemPromptDialogProps) => {
   const [systemPromptInput, setSystemPromptInput] = useState("");
   const dispatch = useAppDispatch();
+  const state = useAppSelector(state => state);
+  const currentConversationId = useAppSelector(state => state.chat.currentConversationId);
 
   const handleInjectSystemPrompt = () => {
     if (systemPromptInput.trim()) {
@@ -23,6 +26,13 @@ export const SystemPromptDialog = ({ isOpen, onOpenChange }: SystemPromptDialogP
       }));
       setSystemPromptInput("");
       onOpenChange(false);
+    }
+  };
+
+  const handleGenerateToolPrompt = () => {
+    const toolPrompt = getCurrentSystemPrompt(state, currentConversationId);
+    if (toolPrompt?.trim()) {
+      setSystemPromptInput(toolPrompt);
     }
   };
 
@@ -40,6 +50,18 @@ export const SystemPromptDialog = ({ isOpen, onOpenChange }: SystemPromptDialogP
           onChange={(e) => setSystemPromptInput(e.target.value)}
           style={{ minHeight: '120px', marginBottom: '16px' }}
         />
+        
+        <Flex gap="2" mb="3">
+          <Button 
+            variant="soft" 
+            size="2" 
+            onClick={handleGenerateToolPrompt}
+            style={{ fontSize: '12px' }}
+          >
+            <Wrench size={12} />
+            Generate Tool Prompt
+          </Button>
+        </Flex>
         
         <Flex gap="3" mt="4" justify="end">
           <Dialog.Close>

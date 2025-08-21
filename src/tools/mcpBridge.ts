@@ -4,15 +4,48 @@
  * the same interface for your existing Redux flow.
  */
 
-import { createMcpServer } from '../adapters/mcp-server/src/index';
+import { createMcpServer, type PermissionBridge, type PermissionQuery } from '@highwind/mcp-server';
+import { listToolDefs, getTool } from '@highwind/tools';
 import { registerBuiltinTools } from './registerBuiltins';
-import { listToolDefs, getTool } from './registry';
 import type { ToolExecutionResult } from './executor';
-import type { ToolContext } from './types';
-import type { RootState } from '../store';
+import { store } from '../store';
+import { setGlobalDecision, setConversationDecision, selectDecision, persistGlobalPermissions } from '../store/permissionSlice';
+import { promptPermission } from '../components/PermissionDialogController';
 
 // Initialize the MCP server instance (singleton)
 let mcpServerInstance: ReturnType<typeof createMcpServer> | null = null;
+
+// Permission bridge implementation using the new permission slice
+const permissionBridge: PermissionBridge = async (query: PermissionQuery) => {
+  const { toolName } = query;
+  const conversationId = currentConversationId; // Use the current context
+  
+  // Check if we already have a stored decision
+  const state = store.getState();
+  const storedDecision = selectDecision(state, conversationId, toolName);
+  if (storedDecision) {
+    return storedDecision;
+  }
+
+  // Show permission dialog
+  const { decision, rememberGlobal, rememberConversation } = await promptPermission(query);
+
+  // Store decisions if requested
+  if (rememberGlobal) {
+    store.dispatch(setGlobalDecision({ tool: toolName, decision }));
+    persistGlobalPermissions(store.getState().permissions);
+  }
+  
+  if (rememberConversation && conversationId) {
+    store.dispatch(setConversationDecision({ 
+      conversationId, 
+      tool: toolName, 
+      decision 
+    }));
+  }
+
+  return decision;
+};
 
 const getMcpServer = () => {
   if (!mcpServerInstance) {
@@ -33,39 +66,20 @@ const getMcpServer = () => {
           };
         },
       },
-      permissions: {
-        check: async (req) => {
-          // This will be set by the app's permission system
-          if (globalPermissionHandler) {
-            return await globalPermissionHandler(req.toolName, req.scopes);
-          }
-          
-          // Default: deny unknown permissions
-          return {
-            allow: false,
-            reason: 'No permission handler configured',
-          };
-        },
-      },
+      permissionBridge,
       onLog: (level, message, meta) => {
         // Forward to your app's logging system
         console.log(`[MCP ${level.toUpperCase()}] ${message}`, meta || '');
       },
     });
+    // Signal to UI that MCP server is constructed
+    (window as any).__MCP_READY__ = true;
   }
   return mcpServerInstance;
 };
 
-// Global permission handler (set by the app)
-let globalPermissionHandler: ((toolName: string, scopes: string[]) => Promise<{
-  allow: boolean;
-  remember?: boolean;
-  reason?: string;
-}>) | null = null;
-
-export const setMcpPermissionHandler = (handler: typeof globalPermissionHandler) => {
-  globalPermissionHandler = handler;
-};
+// Context to pass conversationId to permission bridge
+let currentConversationId: string | undefined = undefined;
 
 /**
  * MCP-based tool execution that maintains the same interface as executeToolByName
@@ -74,10 +88,7 @@ export const setMcpPermissionHandler = (handler: typeof globalPermissionHandler)
 export const executeToolViaMcp = async (
   name: string, 
   args: unknown, 
-  _ctx: ToolContext,
-  _conversationId: string,
-  _getState: () => RootState,
-  onPermissionRequest?: (toolName: string) => Promise<boolean>
+  ctx?: { conversationId?: string }
 ): Promise<ToolExecutionResult> => {
   const start = Date.now();
   
@@ -85,17 +96,11 @@ export const executeToolViaMcp = async (
     const server = getMcpServer();
     await server.init();
 
-    // Set up permission handling for this execution
-    if (onPermissionRequest) {
-      setMcpPermissionHandler(async (toolName, _scopes) => {
-        const granted = await onPermissionRequest(toolName);
-        return {
-          allow: granted,
-          remember: false, // Let the app handle remembering
-          reason: granted ? 'User approved' : 'User denied',
-        };
-      });
-    }
+    // Set conversation context for permission bridge
+    currentConversationId = ctx?.conversationId;
+
+    // Normalize tool name: prefer last segment when namespacing with dots
+    const normalizedName = name.includes('.') ? name.split('.').pop() || name : name;
 
     // Execute via MCP server
     const response = await server.handleRequest({
@@ -103,7 +108,7 @@ export const executeToolViaMcp = async (
       id: `exec-${Date.now()}`,
       method: 'tools/call',
       params: {
-        name,
+        name: normalizedName,
         arguments: args,
       },
     });
@@ -113,7 +118,7 @@ export const executeToolViaMcp = async (
     if (response.error) {
       return {
         ok: false,
-        name,
+        name: normalizedName,
         args,
         error: {
           message: response.error.message,
@@ -125,7 +130,7 @@ export const executeToolViaMcp = async (
 
     return {
       ok: true,
-      name,
+      name: normalizedName,
       args,
       result: response.result,
       durationMs,
@@ -142,6 +147,9 @@ export const executeToolViaMcp = async (
       error: { message, details },
       durationMs: Date.now() - start,
     };
+  } finally {
+    // Clear conversation context
+    currentConversationId = undefined;
   }
 };
 

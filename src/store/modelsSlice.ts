@@ -4,6 +4,10 @@ export interface OllamaModelCapabilities {
   modelName: string;
   capabilities: string[];
   hasThinking: boolean;
+  // Optional: maximum context window length in tokens
+  contextLength?: number;
+  // Optional: model parameters reported by Ollama (parsed from /api/show or Modelfile)
+  parameters?: Record<string, unknown>;
 }
 
 export interface ModelsState {

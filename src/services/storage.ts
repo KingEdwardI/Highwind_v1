@@ -45,7 +45,8 @@ export const StorageService = {
 
 export const STORAGE_KEYS = {
   settings: 'highwind-settings',
-  conversations: 'highwind-conversations'
+  conversations: 'highwind-conversations',
+  permissions: 'highwind-permissions'
 } as const;
 
 

@@ -4,7 +4,9 @@ import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setE
 import { chatStream, OllamaMessage } from '../../lib/ollama';
 import { openaiChatStream, toOpenAIMessages } from '../../lib/openai';
 import { anthropicChatStream, toAnthropicMessages } from '../../lib/anthropic';
-import { buildUniversalToolPrompt, getOptimalPromptFormat } from '../../tools/providerAdapters/universal';
+import { listOpenAITools, getOriginalToolName } from '../../tools/providerAdapters/openai';
+import { executeToolViaMcp } from '../../tools/mcpBridge';
+
 // import { listToolDefs } from '../../tools/registry';
 // import { buildOllamaToolingSystemPrompt } from '../../tools/providerAdapters/ollama';
 import { detectToolCalls } from '../../lib/toolCall';
@@ -51,6 +53,7 @@ export const addMessageListener = {
       }
 
       // Handle OpenAI models separately
+      console.log(`🔀 Provider routing: ${selectedModel} -> ${isOpenAIModel(selectedModel) ? 'OpenAI' : isAnthropicModel(selectedModel) ? 'Anthropic' : 'Ollama'}`);
       if (isOpenAIModel(selectedModel)) {
         const openaiApiKey = state.settings.settings.credentials.openaiApiKey;
         
@@ -62,26 +65,11 @@ export const addMessageListener = {
         // Build message history for OpenAI
         const openaiHistory = toOpenAIMessages(filterValidMessages(messages));
 
-        // Build system prompt with tools information
-        let systemPrompt = '';
-        
-        // Add user's custom system message if enabled
-        if (chatSettings.systemMessage.enabled && chatSettings.systemMessage.defaultPrompt) {
-          systemPrompt += chatSettings.systemMessage.defaultPrompt;
-        }
-        
-        // Add tools information to system prompt
-        const toolPrompt = buildUniversalToolPrompt(getOptimalPromptFormat(selectedModel));
-        if (toolPrompt) {
-          systemPrompt += systemPrompt ? '\n\n' + toolPrompt : toolPrompt;
-        }
-        
-        // Insert combined system prompt
-        if (systemPrompt) {
-          openaiHistory.unshift({
-            role: 'system',
-            content: systemPrompt,
-          });
+        // System prompt is now handled at conversation creation
+        // Just ensure it's in the API call history if it exists in messages
+        const systemMessage = messages.find(m => m.kind === 'system');
+        if (systemMessage?.text?.trim()) {
+          openaiHistory.unshift({ role: 'system', content: systemMessage.text });
         }
 
         // Placeholder assistant message
@@ -105,10 +93,16 @@ export const addMessageListener = {
         const startTime = Date.now();
         const baselinePromise = getSystemMetricsSnapshot();
 
+        // Get available tools for OpenAI
+        const tools = listOpenAITools();
+
+        console.log('tools', tools)
         await openaiChatStream({
           apiKey: openaiApiKey,
           model: selectedModel,
           messages: openaiHistory,
+          tools,
+          tool_choice: tools.length > 0 ? 'auto' : undefined,
           options: {
             temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
             max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
@@ -119,6 +113,62 @@ export const addMessageListener = {
           signal: controller.signal,
           onDelta: (delta) => {
             listenerApi.dispatch(appendToMessageText({ id: assistantId, delta }));
+          },
+          onToolCall: async (call) => {
+            try {
+              // Parse arguments safely
+              const args = call.arguments ? JSON.parse(call.arguments) : {};
+              const originalName = getOriginalToolName(call.name);
+              
+              // Execute tool via MCP
+              const result = await executeToolViaMcp(originalName, args, { conversationId: currentConversationId || undefined });
+              
+              // Create a tool result message to append to the conversation
+              if (result.ok) {
+                listenerApi.dispatch(addMessage({
+                  id: `${assistantId}-tool-result-${call.id}`,
+                  text: `**Tool Result (${originalName}):**\n\`\`\`json\n${JSON.stringify(result.result, null, 2)}\n\`\`\``,
+                  isUser: false,
+                  timestamp: new Date().toISOString(),
+                  status: 'sent',
+                  model: 'Tool',
+                  // Store as a single-item toolCalls array for compatibility with Message type
+                  toolCalls: [{
+                    id: call.id,
+                    name: originalName,
+                    args,
+                    result: result.result,
+                    durationMs: result.durationMs
+                  }]
+                }));
+              } else {
+                listenerApi.dispatch(addMessage({
+                  id: `${assistantId}-tool-error-${call.id}`,
+                  text: `**Tool Error (${originalName}):**\n${result.error.message}`,
+                  isUser: false,
+                  timestamp: new Date().toISOString(),
+                  status: 'failed',
+                  model: 'Tool',
+                  toolCalls: [{
+                    id: call.id,
+                    name: originalName,
+                    args,
+                    error: result.error,
+                    durationMs: result.durationMs
+                  }]
+                }));
+              }
+            } catch (error) {
+              console.error('Tool execution failed:', error);
+              listenerApi.dispatch(addMessage({
+                id: `${assistantId}-tool-error-${call.id}`,
+                text: `**Tool Error (${getOriginalToolName(call.name)}):**\n${error instanceof Error ? error.message : 'Unknown error'}`,
+                isUser: false,
+                timestamp: new Date().toISOString(),
+                status: 'failed',
+                model: 'Tool'
+              }));
+            }
           },
           onRawChunk: (chunk) => {
             lastRaw = chunk;
@@ -235,29 +285,12 @@ export const addMessageListener = {
         const startTime = Date.now();
         const baselinePromise = getSystemMetricsSnapshot();
 
-        // Build system prompt with tools information (Anthropic excels at system prompts)
-        let systemPrompt = '';
-        
-        // Add user's custom system message if enabled
-        if (chatSettings.systemMessage.enabled && chatSettings.systemMessage.defaultPrompt) {
-          systemPrompt += chatSettings.systemMessage.defaultPrompt;
-        } else if (currentConversationId && devState.profiles[currentConversationId]?.customSystemPrompt) {
-          systemPrompt += devState.profiles[currentConversationId]?.customSystemPrompt;
-        }
-        
-        // Add tools information to system prompt
-        const toolPrompt = buildUniversalToolPrompt(getOptimalPromptFormat(selectedModel));
-        if (toolPrompt) {
-          systemPrompt += systemPrompt ? '\n\n' + toolPrompt : toolPrompt;
-        }
-        
-        const finalSystemPrompt = systemPrompt || undefined;
-
+        // System prompt is handled by conversation creation and existing messages
         await anthropicChatStream({
           apiKey: anthropicApiKey,
           model: selectedModel,
           messages: anthropicHistory,
-          systemPrompt: finalSystemPrompt,
+          systemPrompt: undefined,
           options: {
             temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
             max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,
@@ -349,33 +382,8 @@ export const addMessageListener = {
         return;
       }
 
-      // Build history with tools system prompt
-      const useXmlPrompt = currentConversationId ? (devState.profiles[currentConversationId]?.defaults.useOllamaXmlPrompt ?? true) : true;
-      
-      let ollamaSystemPrompt = '';
-      
-      // Add user's custom system message if enabled
-      if (chatSettings.systemMessage.enabled && chatSettings.systemMessage.defaultPrompt) {
-        ollamaSystemPrompt += chatSettings.systemMessage.defaultPrompt;
-      } else if (currentConversationId && devState.profiles[currentConversationId]?.customSystemPrompt) {
-        ollamaSystemPrompt += devState.profiles[currentConversationId]?.customSystemPrompt;
-      }
-      
-      // Add tools instruction if enabled
-      if (useXmlPrompt) {
-        const toolPrompt = buildUniversalToolPrompt('xml');
-        if (toolPrompt) {
-          ollamaSystemPrompt += ollamaSystemPrompt ? '\n\n' + toolPrompt : toolPrompt;
-        }
-      }
-
-      const history: OllamaMessage[] = [
-        ...(ollamaSystemPrompt
-          ? [{ role: 'system', content: ollamaSystemPrompt } as OllamaMessage]
-          : []
-        ),
-        ...filterValidMessages(messages).map(toOllamaMessage)
-      ];
+      // System prompt is handled by conversation creation and existing messages
+      const history: OllamaMessage[] = filterValidMessages(messages).map(toOllamaMessage);
 
       // Placeholder assistant message
       const assistantId = Date.now().toString();
@@ -509,7 +517,8 @@ export const addMessageListener = {
           if (hasItems(calls)) {
             // Store detected tool calls on the assistant message for persistence/inspection
             listenerApi.dispatch(setMessageToolCalls({ id: assistantId, toolCalls: calls }));
-            console.log(`🔧 Detected ${calls.length} tool calls:`, calls.map(c => `${c.name} (${c.format})`));
+            console.log(`🔧 Detected ${calls.length} tool calls from ${selectedModel}:`, calls.map(c => `${c.name} (${c.format})`));
+            console.log('📝 Full tool call details:', calls);
             let seq = 0;
             for (const call of calls) {
               const toolMsgId = `${assistantId}:tool:${call.name}:${Date.now()}:${seq++}`;
@@ -539,10 +548,7 @@ export const addMessageListener = {
         }
       });
 
-      // Only after stream has been initiated, expose abort handle
-      controllerMap.set(assistantId, controller);
-      listenerApi.dispatch(setActiveAbortId(assistantId));
-      // Stream has already been awaited above
+      // Stream completed or errored by this point; abort handle is cleared in onDone/onError
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : 'Failed to send message';
       listenerApi.dispatch(setError(errMsg));
@@ -561,6 +567,13 @@ export const addMessageListener = {
           model: 'Error',
           errorDetails: extractErrorDetails(error),
         }));
+      }
+      // Ensure abort state is cleared on unexpected errors
+      const abortId = state.chat.activeAbortId;
+      if (abortId) {
+        controllerMap.get(abortId)?.abort();
+        controllerMap.delete(abortId);
+        listenerApi.dispatch(setActiveAbortId(null));
       }
     } finally {
       listenerApi.dispatch(setLoading(false));

@@ -20,6 +20,80 @@ import type { RootState } from './index';
 
 export const modelsListenerMiddleware = createListenerMiddleware();
 
+// Narrow helpers
+type UnknownRecord = Record<string, unknown>;
+const isRecord = (v: unknown): v is UnknownRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const coerceNumber = (v: unknown): number | undefined => {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string') {
+    const n = Number(v.trim());
+    if (Number.isFinite(n)) return n;
+  }
+  return undefined;
+};
+
+const parseParametersFromModelfile = (modelfile: string | undefined): Record<string, unknown> | undefined => {
+  if (!modelfile || typeof modelfile !== 'string') return undefined;
+  const params: Record<string, unknown> = {};
+  const lines = modelfile.split(/\r?\n/);
+  const paramRe = /^\s*PARAMETER\s+([\w.-]+)\s+(.+?)\s*$/i;
+  for (const line of lines) {
+    const m = line.match(paramRe);
+    if (!m) continue;
+    const key = m[1];
+    const rawVal = m[2];
+    const numVal = coerceNumber(rawVal);
+    if (Object.prototype.hasOwnProperty.call(params, key)) {
+      const existing = params[key];
+      if (Array.isArray(existing)) {
+        existing.push(numVal ?? rawVal);
+      } else {
+        params[key] = [existing, numVal ?? rawVal];
+      }
+    } else {
+      params[key] = numVal ?? rawVal;
+    }
+  }
+  return params;
+};
+
+const extractContextLength = (showData: unknown): number | undefined => {
+  if (!isRecord(showData)) return undefined;
+  const details = isRecord(showData.details) ? (showData.details as UnknownRecord) : undefined;
+  const modelInfo = isRecord(showData.model_info) ? (showData.model_info as UnknownRecord) : undefined;
+  const parameters = isRecord(showData.parameters) ? (showData.parameters as UnknownRecord) : undefined;
+
+  // Preferred locations first
+  const fromDetails = details && (coerceNumber(details.context_length) ?? coerceNumber((details as UnknownRecord).ctx));
+  if (fromDetails) return fromDetails;
+
+  const fromParams = parameters && coerceNumber(parameters.num_ctx);
+  if (fromParams) return fromParams;
+
+  const fromModelInfo = modelInfo && (coerceNumber(modelInfo.context_length) ?? coerceNumber(modelInfo.ctx) ?? coerceNumber(modelInfo.num_ctx));
+  if (fromModelInfo) return fromModelInfo;
+
+  // Fallback: parse Modelfile PARAMETER num_ctx
+  const modelfile = typeof showData.modelfile === 'string' ? (showData.modelfile as string) : undefined;
+  if (modelfile) {
+    const m = modelfile.match(/PARAMETER\s+num_ctx\s+(\d+)/i);
+    if (m) return Number(m[1]);
+  }
+  return undefined;
+};
+
+const extractParameters = (showData: unknown): Record<string, unknown> | undefined => {
+  if (!isRecord(showData)) return undefined;
+  // Some Ollama versions may return a structured parameters object
+  const structured = isRecord(showData.parameters) ? (showData.parameters as UnknownRecord) : undefined;
+  const fromModelfile = parseParametersFromModelfile(typeof showData.modelfile === 'string' ? (showData.modelfile as string) : undefined);
+  if (structured && fromModelfile) {
+    return { ...fromModelfile, ...structured };
+  }
+  return structured ?? fromModelfile;
+};
+
 modelsListenerMiddleware.startListening({
   actionCreator: requestOllamaModels,
   effect: async (_action, listenerApi) => {
@@ -88,23 +162,30 @@ modelsListenerMiddleware.startListening({
     
     for (const modelName of modelsToCheck) {
       try {
-        const { data } = await axios.post(`${OLLAMA_BASE_URL}/api/show`, 
+        const resp = await axios.post(`${OLLAMA_BASE_URL}/api/show`,
           { name: modelName },
-          { 
+          {
             headers: { 'Content-Type': 'application/json' },
             timeout: 5000,
           }
         );
-        
-        if (data && Array.isArray(data.capabilities)) {
-          const capabilities: OllamaModelCapabilities = {
-            modelName,
-            capabilities: data.capabilities,
-            hasThinking: data.capabilities.includes('thinking'),
-          };
-          
-          listenerApi.dispatch(setOllamaModelCapabilities(capabilities));
-        }
+
+        const data = resp?.data;
+        if (!data) continue;
+
+        const capsArray: string[] = Array.isArray((data as any)?.capabilities) ? (data as any).capabilities as string[] : [];
+        const ctxLen = extractContextLength(data);
+        const parameters = extractParameters(data);
+
+        const capability: OllamaModelCapabilities = {
+          modelName,
+          capabilities: capsArray,
+          hasThinking: capsArray.includes('thinking'),
+          contextLength: ctxLen,
+          parameters,
+        };
+
+        listenerApi.dispatch(setOllamaModelCapabilities(capability));
       } catch (error) {
         // Silently fail for individual model capability fetches
         console.debug(`Failed to fetch capabilities for ${modelName}:`, error);

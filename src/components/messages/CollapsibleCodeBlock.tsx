@@ -135,10 +135,13 @@ export const CollapsibleCodeBlock = ({ children, className, ...rest }: Collapsib
       borderRadius: '8px',
       fontSize: '0.9em',
       lineHeight: 1.4,
+      overflow: 'auto',
+      maxWidth: '100%',
     },
     'code[class*="language-"]': {
       ...oneDark['code[class*="language-"]'],
       background: 'transparent',
+      whiteSpace: 'pre',
     }
   };
 
@@ -160,6 +163,8 @@ export const CollapsibleCodeBlock = ({ children, className, ...rest }: Collapsib
             padding: '14px',
             fontSize: '0.9em',
             lineHeight: 1.4,
+            overflow: 'auto',
+            maxWidth: '100%',
           }}
           {...rest}
         >
@@ -218,6 +223,8 @@ export const CollapsibleCodeBlock = ({ children, className, ...rest }: Collapsib
           padding: '14px',
           fontSize: '0.9em',
           lineHeight: 1.4,
+          overflow: 'auto',
+          maxWidth: '100%',
         }}
         {...rest}
       >

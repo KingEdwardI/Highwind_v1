@@ -222,11 +222,35 @@ button {
 .chat-scroll [data-radix-scroll-area-viewport] {
   scrollbar-gutter: stable both-edges;
   padding-right: var(--gutter-scrollbar);
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-width: 100%;
 }
 
 /* Ensure a predictable scrollbar width in WebKit and keep content clear of it */
 .chat-scroll [data-radix-scroll-area-viewport]::-webkit-scrollbar {
   width: var(--size-scrollbar);
+}
+
+/* Ensure message content doesn't overflow horizontally */
+.chat-scroll pre,
+.chat-scroll code {
+  max-width: 100%;
+  overflow-x: auto;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+/* Handle long URLs and unbreakable content */
+.chat-scroll a {
+  word-break: break-all;
+  overflow-wrap: break-word;
+}
+
+/* Ensure all text content wraps properly */
+.chat-scroll * {
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* Responsive DevMenu layout */

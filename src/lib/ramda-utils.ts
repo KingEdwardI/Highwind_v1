@@ -53,11 +53,13 @@ export const isErrorMessage = (message: any): boolean => anyPass([
 /**
  * Checks if a message should be included in chat history
  * Filters out null messages, tool messages, and error messages for non-user messages
+ * Includes system messages for proper context
  */
 export const isValidChatMessage = (message: any): boolean => allPass([
   exists,                          // Message exists (not null/undefined)
-  anyPass([                        // Either it's a user message OR a valid assistant message
+  anyPass([                        // Either it's a user message, system message, OR a valid assistant message
     isUserMessage,
+    propEq('kind', 'system'),      // Include system messages
     allPass([
       complement(isToolMessage),   // Not a tool message
       complement(isErrorMessage)   // Not an error message
@@ -93,12 +95,17 @@ const STATIC_ANTHROPIC_MODELS = [
  */
 export const isOpenAIModel = (modelName: string): boolean => {
   if (!modelName) return false;
+  const name = modelName.toLowerCase();
+
+  // Heuristic: local/Ollama-style tags (e.g. ":7b", ":20b") imply non-OpenAI
+  // Also exclude obvious open-source markers so we don't misroute to OpenAI
+  if (name.includes(':')) return false;
+  if (/(^|\W)(oss|open-source|gguf)($|\W)/.test(name)) return false;
   
   // Check static models first for backward compatibility
   if (includes(modelName, STATIC_OPENAI_MODELS)) return true;
   
   // Pattern-based detection for all OpenAI models
-  const name = modelName.toLowerCase();
   
   // OpenAI model patterns
   const openaiPatterns = [

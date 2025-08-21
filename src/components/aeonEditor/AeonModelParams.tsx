@@ -54,10 +54,14 @@ export const AeonModelParams = ({ aeonId }: { aeonId: string }) => {
               type="number" 
               size="1" 
               value={maxTokens?.toString() || '2048'} 
-              onChange={(e) => dispatch(updateAeon({ id: aeonId, changes: { profile: { modelParams: { maxTokens: parseInt(e.target.value) || 2048 } as any } as any } }))}
+              onChange={(e) => {
+                const parsed = parseInt(e.target.value, 10);
+                const clamped = Number.isFinite(parsed) ? Math.max(1, Math.min(10_000_000, parsed)) : 2048;
+                dispatch(updateAeon({ id: aeonId, changes: { profile: { modelParams: { maxTokens: clamped } as any } as any } }));
+              }}
               style={{ width: 120 }} 
               min="1"
-              max="4000"
+              max="10000000"
             />
           </Flex>
         </Box>

@@ -35,17 +35,7 @@ toolListenerMiddleware.startListening({
     
     try {
       // Execute via MCP server (unified tool execution)
-      const result = await executeToolViaMcp(
-        name, 
-        args, 
-        { signal: controller.signal, now: () => new Date() },
-        currentConversationId,
-        () => listenerApi.getState() as RootState,
-        async (toolName: string) => {
-          const tool = getTool(toolName);
-          return requestPermission(toolName, tool?.description);
-        }
-      );
+      const result = await executeToolViaMcp(name, args, { conversationId: currentConversationId });
       
       // Log the run result
       listenerApi.dispatch(logRun({

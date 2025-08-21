@@ -56,3 +56,20 @@ temp/
 # Cache
 .cache/
 *.tsbuildinfo
+
+# TypeScript compiled files (only in src/tools/)
+src/tools/**/*.js
+src/tools/**/*.d.ts
+src/tools/**/*.js.map
+
+# Temporary/debug files
+debug-*.mjs
+test-*.js
+test-*.mjs
+*-runner.mjs
+progress.json
+
+# Archives
+*.zip
+*.tar.gz
+*.rar

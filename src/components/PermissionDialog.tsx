@@ -14,18 +14,19 @@ interface PermissionDialogProps {
   isOpen: boolean;
   toolName: string;
   toolDescription?: string;
-  onDecision: (granted: boolean, rememberChoice: boolean) => void;
+  onDecision: (decision: 'allow' | 'deny', rememberGlobal: boolean, rememberConversation: boolean) => void;
 }
 
 export const PermissionDialog = ({ isOpen, toolName, toolDescription, onDecision }: PermissionDialogProps) => {
-  const [rememberChoice, setRememberChoice] = useState(false);
+  const [rememberGlobal, setRememberGlobal] = useState(false);
+  const [rememberConversation, setRememberConversation] = useState(false);
 
   const handleAllow = () => {
-    onDecision(true, rememberChoice);
+    onDecision('allow', rememberGlobal, rememberConversation);
   };
 
   const handleDeny = () => {
-    onDecision(false, rememberChoice);
+    onDecision('deny', rememberGlobal, rememberConversation);
   };
 
   return (
@@ -65,17 +66,32 @@ export const PermissionDialog = ({ isOpen, toolName, toolDescription, onDecision
             </Text>
           </Box>
           
-          <Flex align="center" gap="2">
-            <Checkbox
-              checked={rememberChoice}
-              onCheckedChange={(checked) => setRememberChoice(!!checked)}
-              id="remember-choice"
-            />
-            <Label.Root htmlFor="remember-choice" style={{ cursor: 'pointer' }}>
-              <Text size="2">
-                Remember my choice for this conversation
-              </Text>
-            </Label.Root>
+          <Flex direction="column" gap="2">
+            <Flex align="center" gap="2">
+              <Checkbox
+                checked={rememberConversation}
+                onCheckedChange={(checked) => setRememberConversation(!!checked)}
+                id="remember-conversation"
+              />
+              <Label.Root htmlFor="remember-conversation" style={{ cursor: 'pointer' }}>
+                <Text size="2">
+                  Remember for this conversation
+                </Text>
+              </Label.Root>
+            </Flex>
+            
+            <Flex align="center" gap="2">
+              <Checkbox
+                checked={rememberGlobal}
+                onCheckedChange={(checked) => setRememberGlobal(!!checked)}
+                id="remember-global"
+              />
+              <Label.Root htmlFor="remember-global" style={{ cursor: 'pointer' }}>
+                <Text size="2">
+                  Remember globally
+                </Text>
+              </Label.Root>
+            </Flex>
           </Flex>
         </Flex>
         

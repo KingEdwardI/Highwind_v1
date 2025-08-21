@@ -1,7 +1,7 @@
 import { Flex, Text } from "@radix-ui/themes";
-import { Hash, Zap, Clock, Database, MessageCircle } from "lucide-react";
+import { Hash, Zap, Clock, Database, MessageCircle, Shield } from "lucide-react";
 import { useAppSelector } from "../store/hooks";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 interface StatusMetricProps {
   icon: React.ReactNode;
@@ -20,29 +20,34 @@ const StatusMetric = ({ icon, value, label }: StatusMetricProps) => (
 const StatusBar = () => {
   const { totalTokens, messages } = useAppSelector((state) => state.chat);
 
+  // Probe for MCP status by checking the global created in bridge logs
+  const [mcpReady, setMcpReady] = useState<boolean>(false);
+  useEffect(() => {
+    // naive signal: the bridge logs on init; we can set a flag on window when server constructed
+    // safer: rely on the global setter in mcpBridge, but here we just check a well-known flag
+    setMcpReady(Boolean((window as any).__MCP_READY__));
+    const id = setInterval(() => setMcpReady(Boolean((window as any).__MCP_READY__)), 1500);
+    return () => clearInterval(id);
+  }, []);
+
   // Calculate throughput from recent assistant messages
   const throughput = useMemo(() => {
     const recentMessages = messages
-      .filter(msg => !msg.isUser && msg.tokens && msg.responseTime)
-      .slice(-5); // Last 5 assistant messages
-    
+      .filter(msg => !msg.isUser && (msg as any).tokens && (msg as any).responseTime)
+      .slice(-5);
     if (recentMessages.length === 0) return 0;
-    
-    const totalTokens = recentMessages.reduce((sum, msg) => sum + (msg.tokens || 0), 0);
-    const totalTime = recentMessages.reduce((sum, msg) => sum + (msg.responseTime || 0), 0);
-    
-    return totalTime > 0 ? Math.round((totalTokens / (totalTime / 1000))) : 0;
+    const totalTok = recentMessages.reduce((sum, msg) => sum + ((msg as any).tokens || 0), 0);
+    const totalTime = recentMessages.reduce((sum, msg) => sum + ((msg as any).responseTime || 0), 0);
+    return totalTime > 0 ? Math.round((totalTok / (totalTime / 1000))) : 0;
   }, [messages]);
 
   // Calculate average latency from recent messages
   const avgLatency = useMemo(() => {
     const recentMessages = messages
-      .filter(msg => !msg.isUser && msg.responseTime)
-      .slice(-5); // Last 5 assistant messages
-    
+      .filter(msg => !msg.isUser && (msg as any).responseTime)
+      .slice(-5);
     if (recentMessages.length === 0) return 0;
-    
-    const totalLatency = recentMessages.reduce((sum, msg) => sum + (msg.responseTime || 0), 0);
+    const totalLatency = recentMessages.reduce((sum, msg) => sum + ((msg as any).responseTime || 0), 0);
     return Math.round(totalLatency / recentMessages.length);
   }, [messages]);
 
@@ -50,7 +55,7 @@ const StatusBar = () => {
   const totalRequests = messages.filter(msg => msg.isUser).length;
 
   // Mock database connection status
-  const dbStatus = "connected"; // This would come from actual DB state in real implementation
+  const dbStatus = "connected"; // placeholder
 
   return (
     <Flex
@@ -65,6 +70,11 @@ const StatusBar = () => {
     >
       {/* Status metrics */}
       <Flex align="center" gap="4">
+        <StatusMetric
+          icon={<Shield size={12} />}
+          value={mcpReady ? "MCP" : "MCP"}
+          label={mcpReady ? "ready" : "init"}
+        />
         <StatusMetric
           icon={<Database size={12} />}
           value={dbStatus}

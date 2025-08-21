@@ -184,6 +184,12 @@ describe('ramda-utils', () => {
         expect(isOpenAIModel('mistral')).toBe(false);
         expect(isOpenAIModel('')).toBe(false);
       });
+
+      it('treats colon-suffixed gpt names as non-OpenAI (Ollama/local)', () => {
+        expect(isOpenAIModel('gpt-oss:20b')).toBe(false);
+        expect(isOpenAIModel('gpt-4o:mini')).toBe(false);
+        expect(isOpenAIModel('gpt-3.5:7b')).toBe(false);
+      });
     });
 
     describe('isAnthropicModel', () => {
@@ -244,6 +250,7 @@ describe('ramda-utils', () => {
         expect(getModelProvider('llama2')).toBe('Ollama');
         expect(getModelProvider('mistral')).toBe('Ollama');
         expect(getModelProvider('qwen2.5')).toBe('Ollama');
+        expect(getModelProvider('gpt-oss:20b')).toBe('Ollama');
       });
     });
 
