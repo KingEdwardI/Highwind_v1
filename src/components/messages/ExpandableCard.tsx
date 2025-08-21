@@ -9,6 +9,10 @@ interface ExpandableCardProps {
   expandedContent?: ReactNode;
   className?: string;
   style?: React.CSSProperties;
+  expanded?: boolean;
+  defaultExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  hideDefaultTrigger?: boolean;
 }
 
 export const ExpandableCard = ({ 
@@ -16,29 +20,43 @@ export const ExpandableCard = ({
   content, 
   expandedContent, 
   className, 
-  style 
+  style,
+  expanded,
+  defaultExpanded,
+  onExpandedChange,
+  hideDefaultTrigger
 }: ExpandableCardProps) => {
-  const [expanded, setExpanded] = useState(false);
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState(!!defaultExpanded);
+  const isExpanded = expanded !== undefined ? expanded : uncontrolledExpanded;
+  const toggleExpanded = () => {
+    const next = !isExpanded;
+    if (onExpandedChange) onExpandedChange(next);
+    if (expanded === undefined) setUncontrolledExpanded(next);
+  };
 
   return (
-    <Box className={className} style={style}>
+    <Box id="ExpandableCard" className={className} style={style}>
       {/* Header row */}
       {header}
       
-      {/* Content and expand button row */}
+      {/* Content and expand button row */
+      }
       <Flex justify="between" align="start" gap="2" style={{ minHeight: 0 }}>
         {/* Main content area */}
         <Box style={{ 
           flex: 1, 
           minWidth: 0,
+          maxWidth: '100%',
           wordWrap: 'break-word',
-          overflowWrap: 'break-word'
+          overflowWrap: 'break-word',
+          wordBreak: 'break-word',
+          overflow: 'hidden'
         }}>
           {content}
         </Box>
         
         {/* Fixed expand button */}
-        {expandedContent && (
+        {expandedContent && !hideDefaultTrigger && (
           <Box style={{ 
             flexShrink: 0,
             alignSelf: 'flex-end',
@@ -47,10 +65,10 @@ export const ExpandableCard = ({
             <Button
               size="1"
               variant="ghost"
-              onClick={() => setExpanded(!expanded)}
+              onClick={toggleExpanded}
               style={{ padding: '4px' }}
             >
-              {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+              {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             </Button>
           </Box>
         )}
@@ -58,7 +76,7 @@ export const ExpandableCard = ({
       
       {/* Expanded content */}
       {expandedContent && (
-        <Collapsible.Root open={expanded}>
+        <Collapsible.Root open={isExpanded}>
           <Collapsible.Content>
             <Box style={{ 
               marginTop: '8px',

@@ -134,7 +134,9 @@ export const ToolBubble = ({ message }: MessageRendererProps) => {
     ] : []),
     // Status badge
     <Badge key="status" size="1" variant="soft" color={statusColor}>
-      <StatusIcon size={10} className={status === 'running' ? 'animate-spin' : ''} />
+      <Flex align="center" justify="center">
+        <StatusIcon size={10} className={status === 'running' ? 'animate-spin' : ''} />
+      </Flex>
     </Badge>
   ];
 
