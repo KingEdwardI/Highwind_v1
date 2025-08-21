@@ -27,21 +27,7 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
   const dispatch = useAppDispatch();
   const { ollamaModels, openaiModels, anthropicModels, ollamaCapabilities, isLoading } = useAppSelector((s) => s.models);
   const ollamaError = useAppSelector((s) => s.models.error);
-  const chat = useAppSelector((s) => s.chat);
-  const { selectedModel, messages } = chat;
-
-  // Find the last message with a model field in the current conversation
-  const getLastActiveMessageModel = useMemo(() => {
-    // Look for the most recent message that has a valid, non-error, non-tool model
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const message = messages[i];
-      if (message.model && message.model !== 'Error' && message.model !== 'Tool') {
-        return message.model;
-      }
-    }
-    // Fallback to the conversation's selected model if no valid model found
-    return selectedModel;
-  }, [messages, selectedModel]);
+  const selectedModel = useAppSelector((s) => s.chat.selectedModel);
 
   useEffect(() => {
     // fire once on mount
@@ -103,14 +89,13 @@ export const ModelSelector = ({ onSelectionChange, buttonStyle }: ModelSelectorP
     };
   }, [openaiCombined, anthropicCombined]);
 
-  // Create the selected model item based on the last active message model
+  // Create the selected model item based on the current selected model
   const selectedModelItem = useMemo((): ModelItem => {
-    const modelName = getLastActiveMessageModel;
     return {
-      name: modelName,
-      provider: getModelProvider(modelName)
+      name: selectedModel,
+      provider: getModelProvider(selectedModel)
     };
-  }, [getLastActiveMessageModel, getModelProvider]);
+  }, [selectedModel, getModelProvider]);
 
   const [selected, setSelected] = useState<ModelItem>({ name: "llama2", provider: "Ollama" });
 

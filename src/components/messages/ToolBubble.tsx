@@ -33,12 +33,34 @@ const getStatusIcon = (status: string) => {
 
 export const ToolBubble = ({ message }: MessageRendererProps) => {
   
-  // Parse tool message format: "**Tool: name** (category)\n```json\n{result}\n```" 
+  // Parse tool message format from messageFactory 
   const parseToolMessage = (text: string) => {
-    // Handle new format: **Tool: name** (category)\n```json\n{result}\n```
-    const newFormatMatch = text.match(/^\*\*Tool:\s*([\w_]+)\*\*(?:\s*\([^)]+\))?\s*\n```json\n([\s\S]*?)\n```$/);
-    if (newFormatMatch) {
-      const [, name, resultStr] = newFormatMatch;
+    // Handle messageFactory format: ✅ **title** (category) — 123ms\n```json\n{result}\n```
+    const messageFactoryMatch = text.match(/^[✅❌]\s*\*\*([^*]+?)\*\*(?:\s*\([^)]+\))?\s*—\s*\d+ms\s*\n```json\n([\s\S]*?)\n```$/);
+    if (messageFactoryMatch) {
+      const [, title, resultStr] = messageFactoryMatch;
+      // Extract tool name from title (remove " Error" suffix if present)
+      const name = title.replace(/ Error$/, '').toLowerCase().replace(/\s+/g, '_');
+      try {
+        const result = JSON.parse(resultStr);
+        return { name, result, error: null };
+      } catch {
+        return { name, result: resultStr, error: null };
+      }
+    }
+
+    // Handle messageFactory error format: ❌ **title Error** (category) — 123ms\nError message
+    const messageFactoryErrorMatch = text.match(/^❌\s*\*\*([^*]+?)\s*Error\*\*(?:\s*\([^)]+\))?\s*—\s*\d+ms\s*\n(.+)$/s);
+    if (messageFactoryErrorMatch) {
+      const [, title, errorMsg] = messageFactoryErrorMatch;
+      const name = title.toLowerCase().replace(/\s+/g, '_');
+      return { name, result: null, error: { message: errorMsg, details: message.errorDetails } };
+    }
+
+    // Handle old format: **Tool: name** (category)\n```json\n{result}\n```
+    const oldFormatMatch = text.match(/^\*\*Tool:\s*([\w_]+)\*\*(?:\s*\([^)]+\))?\s*\n```json\n([\s\S]*?)\n```$/);
+    if (oldFormatMatch) {
+      const [, name, resultStr] = oldFormatMatch;
       try {
         const result = JSON.parse(resultStr);
         return { name, result, error: null };
@@ -69,14 +91,36 @@ export const ToolBubble = ({ message }: MessageRendererProps) => {
     return { name: 'unknown', result: text, error: null };
   };
 
-  const { name: toolName, result, error } = parseToolMessage(message.text);
+  // Use toolCalls metadata if available (from messageFactory), otherwise parse text
+  let toolName: string;
+  let result: unknown = null;
+  let error: { message: string; details?: unknown } | null = null;
+  let args: unknown = {};
+  let duration: number | undefined;
+
+  if (message.toolCalls && message.toolCalls.length > 0) {
+    // Use rich metadata from messageFactory
+    const toolCall = message.toolCalls[0]; // Take first tool call
+    toolName = toolCall.name;
+    args = toolCall.args;
+    duration = message.responseTime; // Duration from message metadata
+    
+    // Parse result/error from text for display
+    const parsed = parseToolMessage(message.text);
+    result = parsed.result;
+    error = parsed.error;
+  } else {
+    // Fallback to text parsing for legacy messages
+    const parsed = parseToolMessage(message.text);
+    toolName = parsed.name;
+    result = parsed.result;
+    error = parsed.error;
+  }
+
   const tool = getTool(toolName);
   
-  // Extract duration and args from raw data if available
-  let duration: number | undefined;
-  let args: unknown = {};
-  
-  if (message.raw && Array.isArray(message.raw)) {
+  // Extract additional details from raw data if needed (for legacy messages)
+  if (message.raw && Array.isArray(message.raw) && (!message.toolCalls || message.toolCalls.length === 0)) {
     const aggregate = message.raw.find((r: any) => r?.aggregate);
     if (aggregate && typeof aggregate === 'object' && 'summary' in aggregate) {
       const summary = (aggregate as any).summary;

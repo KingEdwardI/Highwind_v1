@@ -48,12 +48,37 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
     return { name: 'unknown', result: text, error: null, status: 'unknown' as const };
   };
   
-  const { name, result, error, status } = parseToolMessage(message.text);
+  // Use toolCalls metadata if available (from messageFactory), otherwise parse text
+  let name: string;
+  let result: unknown = null;
+  let error: string | null = null;
+  let args: unknown = {};
+  let duration: number | undefined;
+
+  if (message.toolCalls && message.toolCalls.length > 0) {
+    // Use rich metadata from messageFactory
+    const toolCall = message.toolCalls[0]; // Take first tool call
+    name = toolCall.name;
+    args = toolCall.args;
+    duration = message.responseTime; // Duration from message metadata
+    
+    // Parse result/error from text for display
+    const parsed = parseToolMessage(message.text);
+    result = parsed.result;
+    error = parsed.error;
+  } else {
+    // Fallback to text parsing for legacy messages
+    const parsed = parseToolMessage(message.text);
+    name = parsed.name;
+    result = parsed.result;
+    error = parsed.error;
+  }
+
+  const status = message.status === 'sending' ? 'running' : 
+                 (error ? 'failed' : 'success');
   const tool = getTool(name);
   
   // Extract execution details from raw data
-  let duration: number | undefined;
-  let args: unknown = {};
   let permission: string | undefined;
   let dryRun = false;
   let openAIFunctionCalls: any[] = [];
@@ -67,12 +92,15 @@ export const ToolXRay = ({ message }: ToolXRayProps) => {
       }
     }
     
-    // Find tool invocation details
+    // Find tool invocation details (only for permission and dryRun, args come from toolCalls)
     const toolData = message.raw.find((r: any) => r?.name === name);
     if (toolData && typeof toolData === 'object') {
-      args = (toolData as any).args || {};
       permission = (toolData as any).permission;
       dryRun = (toolData as any).dryRun || false;
+      // Only use raw args if toolCalls didn't provide them
+      if (!message.toolCalls || message.toolCalls.length === 0) {
+        args = (toolData as any).args || {};
+      }
     }
     
     // Extract OpenAI native function calls from raw chunks

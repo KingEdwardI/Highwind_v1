@@ -3,8 +3,8 @@ import { RotateCcw, GitBranch } from "lucide-react";
 import { useState } from "react";
 import { findLastIndex } from "ramda";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
-import { addMessage } from "../../../store/chatSlice";
 import { isUserMessage } from "../../../lib/ramda-utils";
+import { useMessageHandler } from "../../chatInputComponents/MessageHandler";
 import type { Message } from "../../../store/chatSlice";
 
 interface SectionActionsProps {
@@ -16,6 +16,7 @@ export const SectionActions = ({ message }: SectionActionsProps) => {
   const messages = useAppSelector((state) => state.chat.messages);
   const isLoading = useAppSelector((state) => state.chat.isLoading);
   const [crashNow, setCrashNow] = useState(false);
+  const { handleSendMessage } = useMessageHandler();
 
   const handleReRun = () => {
     // Find the current message's position and look backwards for the last user message
@@ -30,14 +31,9 @@ export const SectionActions = ({ message }: SectionActionsProps) => {
 
     const userMessage = messagesUpToHere[userMessageIndex];
     
-    // Re-send the user message by dispatching addMessage with new ID and timestamp
-    dispatch(addMessage({
-      id: `rerun-${Date.now()}`,
-      text: userMessage.text,
-      isUser: true,
-      timestamp: new Date().toISOString(),
-      status: 'sending',
-    }));
+    // Re-send the user message using the same handler as chat input
+    // This will trigger the normal message processing flow
+    handleSendMessage(userMessage.text);
   };
 
   const handleSplitConvo = () => {
