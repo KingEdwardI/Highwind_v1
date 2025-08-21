@@ -16,7 +16,7 @@ export const readFileTool: ToolDefinition<
   z.infer<typeof resultSchema>
 > = {
   name: 'porygon.fs.readFile',
-  description: 'Read a UTF-8 file',
+  description: 'Read a UTF-8 text file. Provide the full path to the file you want to read.',
   argsSchema,
   resultSchema,
   scopes: ['fs:read'],

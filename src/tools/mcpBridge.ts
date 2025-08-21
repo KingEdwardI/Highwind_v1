@@ -7,6 +7,7 @@
 import { createMcpServer, type PermissionBridge, type PermissionQuery } from '@highwind/mcp-server';
 import { listToolDefs, getTool } from '@highwind/tools';
 import { registerBuiltinTools } from './registerBuiltins';
+import { getOriginalToolName } from './providerAdapters/openai';
 import type { ToolExecutionResult } from './executor';
 import { store } from '../store';
 import { setGlobalDecision, setConversationDecision, selectDecision, persistGlobalPermissions } from '../store/permissionSlice';
@@ -104,8 +105,18 @@ export const executeToolViaMcp = async (
     // Set conversation context for permission bridge
     currentConversationId = ctx?.conversationId;
 
-    // Normalize tool name: prefer last segment when namespacing with dots
-    const normalizedName = name.includes('.') ? name.split('.').pop() || name : name;
+    // Convert OpenAI sanitized name back to original name (e.g., porygon_fs_readFile -> porygon.fs.readFile)
+    const originalName = getOriginalToolName(name);
+    
+    // Use the original name if we found a mapping, otherwise use the provided name as-is
+    const resolvedName = originalName !== name ? originalName : name;
+    
+    // Debug logging for name resolution
+    if (process.env.NODE_ENV === 'development' && originalName !== name) {
+      console.log(`🔧 Tool name resolution: "${name}" → "${resolvedName}"`);
+    } else if (process.env.NODE_ENV === 'development') {
+      console.log(`🔧 Tool name unchanged: "${name}"`);
+    }
 
     // Create a promise that rejects if aborted
     const abortPromise = ctx?.signal ? new Promise<never>((_, reject) => {
@@ -124,7 +135,7 @@ export const executeToolViaMcp = async (
       id: `exec-${Date.now()}`,
       method: 'tools/call',
       params: {
-        name: normalizedName,
+        name: resolvedName,
         arguments: args,
       },
     });
@@ -138,7 +149,7 @@ export const executeToolViaMcp = async (
     if (response.error) {
       return {
         ok: false,
-        name: normalizedName,
+        name: resolvedName,
         args,
         error: {
           message: response.error.message,
@@ -150,7 +161,7 @@ export const executeToolViaMcp = async (
 
     return {
       ok: true,
-      name: normalizedName,
+      name: resolvedName,
       args,
       result: response.result,
       durationMs,

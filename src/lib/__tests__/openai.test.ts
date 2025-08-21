@@ -220,6 +220,73 @@ describe('openai', () => {
       expect(onDone).not.toHaveBeenCalled();
     });
 
+    it('retries with max_completion_tokens when max_tokens is unsupported', async () => {
+      const unsupportedParamError = Object.assign(new Error("400 Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."), { code: 'unsupported_parameter' });
+
+      const mockStream = {
+        [Symbol.asyncIterator]: async function* () {
+          yield { choices: [{ delta: { content: 'ok' } }] };
+        }
+      };
+
+      // First call rejects, second call resolves
+      mockOpenAI.chat.completions.create
+        .mockRejectedValueOnce(unsupportedParamError)
+        .mockResolvedValueOnce(mockStream);
+
+      const onDelta = vi.fn();
+      const onDone = vi.fn();
+      const onError = vi.fn();
+
+      await openaiChatStream({
+        apiKey: 'test-key',
+        model: 'gpt-4o',
+        messages: mockMessages,
+        options: { temperature: 0.7, max_tokens: 123 },
+        onDelta,
+        onDone,
+        onError
+      });
+
+      // Ensure second call swapped to max_completion_tokens
+      const secondCallArgs = mockOpenAI.chat.completions.create.mock.calls[1][0];
+      expect(secondCallArgs.max_tokens).toBeUndefined();
+      expect(secondCallArgs.max_completion_tokens).toBe(123);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('retries with temperature=1 when temperature value is unsupported', async () => {
+      const unsupportedValueError = Object.assign(new Error("400 Unsupported value: 'temperature' does not support 0.7 with this model. Only the default (1) value is supported."), { code: 'unsupported_value' });
+
+      const mockStream = {
+        [Symbol.asyncIterator]: async function* () {
+          yield { choices: [{ delta: { content: 'ok' } }] };
+        }
+      };
+
+      mockOpenAI.chat.completions.create
+        .mockRejectedValueOnce(unsupportedValueError)
+        .mockResolvedValueOnce(mockStream);
+
+      const onDelta = vi.fn();
+      const onDone = vi.fn();
+      const onError = vi.fn();
+
+      await openaiChatStream({
+        apiKey: 'test-key',
+        model: 'gpt-4o',
+        messages: mockMessages,
+        options: { temperature: 0.7, max_tokens: 50 },
+        onDelta,
+        onDone,
+        onError
+      });
+
+      const secondCallArgs = mockOpenAI.chat.completions.create.mock.calls[1][0];
+      expect(secondCallArgs.temperature).toBe(1);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('handles abort signal correctly', async () => {
       const controller = new AbortController();
       const mockStream = {

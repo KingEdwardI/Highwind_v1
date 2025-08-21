@@ -4,7 +4,7 @@ import { addMessage, updateMessageStatus, updateMessageMetrics, setLoading, setE
 import type { OllamaMessage } from '../../lib/ollama';
 import { toOpenAIMessages } from '../../lib/openai';
 import { anthropicChatStream, toAnthropicMessages } from '../../lib/anthropic';
-import { listOpenAITools } from '../../tools/providerAdapters/openai';
+import { listOpenAITools, getOriginalToolName } from '../../tools/providerAdapters/openai';
 import { orchestrateOpenAIToolLoop, orchestrateOllamaToolLoop, type ToolOrchestrationContext } from '../../tools/orchestrator';
 import { createToolResultMessage, createToolErrorMessage } from '../../tools/messageFactory';
 
@@ -92,9 +92,25 @@ export const addMessageListener = {
         const startTime = Date.now();
         const baselinePromise = getSystemMetricsSnapshot();
 
-        // Get available tools for OpenAI
-        const tools = listOpenAITools();
-        console.log(`🔧 Available tools for ${selectedModel}:`, tools.length);
+        // Get available tools for OpenAI (force rebuild to ensure fresh mappings)
+        const tools = listOpenAITools(true);
+        // Filter out tools that aren't runnable in the current environment (e.g., fs tools in browser)
+        const isTauri = typeof window !== 'undefined' && (window as any).__TAURI__;
+        const usableTools = tools.filter(t => {
+          const original = getOriginalToolName(t.function.name);
+          const isFsTool = original.startsWith('porygon.fs.');
+          return isTauri ? true : !isFsTool;
+        });
+        console.log(`🔧 Available tools for ${selectedModel}:`, usableTools.length);
+        
+        // Debug: Log actual tool names and schemas being sent to OpenAI
+        usableTools.forEach(tool => {
+          console.log(`🔧 Tool: "${tool.function.name}" - ${tool.function.description}`);
+          console.log(`🔧 Parameters:`, JSON.stringify(tool.function.parameters, null, 2));
+          if (!/^[a-zA-Z0-9_-]+$/.test(tool.function.name)) {
+            console.error(`❌ Invalid tool name: "${tool.function.name}" doesn't match OpenAI pattern!`);
+          }
+        });
 
         // Set up orchestration context for tool execution feedback
         const orchestrationContext: ToolOrchestrationContext = {
@@ -128,7 +144,7 @@ export const addMessageListener = {
             apiKey: openaiApiKey,
             model: selectedModel,
             messages: openaiHistory,
-            tools,
+            tools: usableTools,
             options: {
               temperature: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.temperature ?? chatSettings.temperature : chatSettings.temperature,
               max_tokens: currentConversationId ? devState.profiles[currentConversationId]?.modelParams?.maxTokens ?? chatSettings.maxTokens : chatSettings.maxTokens,

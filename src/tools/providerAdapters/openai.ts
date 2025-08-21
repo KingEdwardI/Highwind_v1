@@ -8,9 +8,22 @@ const originalToSanitized = new Map<string, string>();
 const sanitizedToOriginal = new Map<string, string>();
 
 const sanitizeToolName = (name: string): string => {
-  // Replace any non [a-zA-Z0-9_-] with '_', collapse repeats, trim leading underscores
-  const base = name.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_+/, '');
-  return base || 'tool';
+  // Replace any non [a-zA-Z0-9_-] with '_', collapse repeats, trim leading/trailing underscores
+  const base = name
+    .replace(/[^a-zA-Z0-9_-]/g, '_')  // Replace invalid chars with underscore
+    .replace(/_+/g, '_')              // Collapse multiple underscores
+    .replace(/^_+|_+$/g, '');         // Remove leading and trailing underscores
+  
+  // Ensure we have a valid name that starts with a letter or underscore
+  const result = base || 'tool';
+  
+  // Double-check the result matches OpenAI's pattern
+  if (!/^[a-zA-Z0-9_-]+$/.test(result)) {
+    console.error(`Sanitized tool name "${result}" still doesn't match OpenAI pattern. Original: "${name}"`);
+    return 'tool'; // Fallback to safe name
+  }
+  
+  return result;
 };
 
 const registerNameMapping = (original: string, proposed: string): string => {
@@ -48,12 +61,30 @@ const ensureObjectSchema = (schema: unknown): Record<string, unknown> => {
 };
 
 export const toOpenAITool = (tool: RegisteredTool): ChatCompletionTool => {
-  const raw = tool.argsSchema
+  let raw = tool.argsSchema
     ? zodToJsonSchema(tool.argsSchema as z.ZodTypeAny, tool.name)
     : { type: 'object', properties: {} };
+  
+  // Handle $ref schemas by resolving to the actual definition
+  if (raw && typeof raw === 'object' && '$ref' in raw && 'definitions' in raw) {
+    const refPath = (raw as any).$ref;
+    if (refPath.startsWith('#/definitions/')) {
+      const defName = refPath.replace('#/definitions/', '');
+      const definitions = (raw as any).definitions;
+      if (definitions && definitions[defName]) {
+        raw = definitions[defName];
+      }
+    }
+  }
+  
   const parameters = ensureObjectSchema(raw);
   // Ensure tool name matches OpenAI pattern ^[a-zA-Z0-9_-]+$
   const sanitized = registerNameMapping(tool.name, sanitizeToolName(tool.name));
+
+  // Debug logging for tool name conversion (only in development)
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`🔧 Tool name conversion: "${tool.name}" → "${sanitized}"`);
+  }
 
   return {
     type: 'function',
@@ -65,16 +96,28 @@ export const toOpenAITool = (tool: RegisteredTool): ChatCompletionTool => {
   };
 };
 
-export const listOpenAITools = (): ChatCompletionTool[] => {
-  // Reset mapping before regenerating
-  originalToSanitized.clear();
-  sanitizedToOriginal.clear();
-  return listToolDefs().map(toOpenAITool);
+export const listOpenAITools = (forceRebuild: boolean = false): ChatCompletionTool[] => {
+  // Clear and rebuild if forced or if we don't have any mappings yet
+  if (forceRebuild || sanitizedToOriginal.size === 0) {
+    originalToSanitized.clear();
+    sanitizedToOriginal.clear();
+    console.log('🔧 Rebuilding OpenAI tool mappings...');
+  }
+  
+  const tools = listToolDefs().map(toOpenAITool);
+  console.log(`🔧 Generated ${tools.length} OpenAI tools, ${sanitizedToOriginal.size} name mappings`);
+  return tools;
 };
 
 // Resolve an OpenAI function name back to the original registered tool name
 export const getOriginalToolName = (openAIName: string): string => {
   return sanitizedToOriginal.get(openAIName) ?? openAIName;
+};
+
+// Clear the name mappings (useful for testing or when tools change)
+export const clearNameMappings = (): void => {
+  originalToSanitized.clear();
+  sanitizedToOriginal.clear();
 };
 
 

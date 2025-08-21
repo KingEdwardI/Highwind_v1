@@ -14,6 +14,8 @@ export type OpenAIMessage = {
 export type OpenAIChatOptions = {
   temperature?: number;
   max_tokens?: number;
+  // Some newer OpenAI models require this instead of max_tokens
+  max_completion_tokens?: number;
   top_p?: number;
   frequency_penalty?: number;
   presence_penalty?: number;
@@ -75,21 +77,66 @@ export const openaiChatStream = async ({
     // Convert messages to OpenAI format
     const openaiMessages = messages.map(toOpenAIMessage);
 
-    // Create the stream
-    const stream = await client.chat.completions.create({
+    // Prepare request payload with token parameter compatibility
+    const baseRequest: Record<string, unknown> = {
       model,
       messages: openaiMessages,
       stream: true,
       tools: tools && tools.length > 0 ? tools : undefined,
       tool_choice: tools && tools.length > 0 ? tool_choice : undefined,
       temperature: options.temperature,
-      max_tokens: options.max_tokens,
       top_p: options.top_p,
       frequency_penalty: options.frequency_penalty,
       presence_penalty: options.presence_penalty,
-    }, {
-      signal,
-    });
+    };
+
+    if (typeof options.max_completion_tokens === 'number') {
+      baseRequest.max_completion_tokens = options.max_completion_tokens;
+    } else if (typeof options.max_tokens === 'number') {
+      baseRequest.max_tokens = options.max_tokens;
+    }
+
+    // Create the stream with fallback for models that require max_completion_tokens
+    let stream;
+    try {
+      stream = await client.chat.completions.create(baseRequest as any, { signal });
+    } catch (err: unknown) {
+      const error = err as { code?: string; message?: string } | undefined;
+      const isUnsupportedParam =
+        error?.code === 'unsupported_parameter' ||
+        (typeof error?.message === 'string' &&
+          error.message.includes("Unsupported parameter") &&
+          error.message.includes("'max_tokens'"));
+
+      if (isUnsupportedParam && 'max_tokens' in baseRequest) {
+        const retryRequest = { ...baseRequest } as Record<string, unknown>;
+        retryRequest.max_completion_tokens = retryRequest.max_tokens as number;
+        delete (retryRequest as Record<string, unknown>).max_tokens;
+        stream = await client.chat.completions.create(retryRequest as any, { signal });
+      } else {
+        const isUnsupportedValue =
+          error?.code === 'unsupported_value' ||
+          (typeof error?.message === 'string' && error.message.includes('Unsupported value'));
+
+        if (isUnsupportedValue && typeof error?.message === 'string') {
+          const paramMatch = error.message.match(/'([a-z_]+)'/i);
+          const offending = paramMatch?.[1] as string | undefined;
+          if (offending && offending in baseRequest) {
+            const retryRequest = { ...baseRequest } as Record<string, unknown>;
+            if (offending === 'temperature' && error.message.includes('Only the default (1)')) {
+              retryRequest.temperature = 1;
+            } else {
+              delete retryRequest[offending];
+            }
+            stream = await client.chat.completions.create(retryRequest as any, { signal });
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
+    }
 
     let promptTokens = 0;
     let completionTokens = 0;

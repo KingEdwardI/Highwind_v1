@@ -15,6 +15,7 @@
 
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions';
 import { executeToolViaMcp } from './mcpBridge';
+import { getOriginalToolName } from './providerAdapters/openai';
 import { getTool } from './registry';
 import type { OpenAIFunctionCall } from '../lib/openai';
 import { detectToolCalls, type DetectedToolCall } from '../lib/toolCall';
@@ -40,6 +41,24 @@ export interface ToolOrchestrationContext {
   onToolComplete?: (result: ToolExecutionResult) => void;
   onToolError?: (error: { name: string; message: string; details?: unknown }) => void;
 }
+
+// Try to infer a filesystem path from recent user messages
+const inferPathFromMessages = (messages: ChatCompletionMessageParam[]): string | null => {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== 'user' || typeof m.content !== 'string') continue;
+    const text = m.content as string;
+    // Absolute POSIX path: any '/' followed by non-space/non-quote chars
+    const absMatch = text.match(/\/[^\s"']+/);
+    if (absMatch && absMatch[0]) return absMatch[0];
+    // Quoted absolute path
+    const quoted = text.match(/"(\/[^"]+)"/);
+    if (quoted && quoted[1]) return quoted[1];
+    // Current dir hints
+    if (/\bcurrent directory\b|\bthis folder\b|\bhere\b/i.test(text)) return '.';
+  }
+  return null;
+};
 
 /**
  * Create a timeout promise that rejects after the specified duration
@@ -222,6 +241,8 @@ export interface OpenAIToolLoopParams {
   options?: {
     temperature?: number;
     max_tokens?: number;
+    // New OpenAI param for some models
+    max_completion_tokens?: number;
     top_p?: number;
     frequency_penalty?: number;
     presence_penalty?: number;
@@ -267,17 +288,62 @@ export const orchestrateOpenAIToolLoop = async (params: OpenAIToolLoopParams): P
       throw new Error('Tool orchestration aborted');
     }
 
-    // Make the API call
-    const stream = await client.chat.completions.create({
+    // Make the API call with token param compatibility handling
+    // Build base payload explicitly to allow token param fallback
+    const basePayload: Record<string, unknown> = {
       model,
       messages: currentMessages,
       tools: tools.length > 0 ? tools : undefined,
       tool_choice: tools.length > 0 ? 'auto' : undefined,
       stream: true,
-      ...options,
-    }, {
-      signal: context.signal,
-    });
+      temperature: options.temperature,
+      top_p: options.top_p,
+      frequency_penalty: options.frequency_penalty,
+      presence_penalty: options.presence_penalty,
+    };
+
+    if (typeof options.max_completion_tokens === 'number') {
+      basePayload.max_completion_tokens = options.max_completion_tokens;
+    } else if (typeof options.max_tokens === 'number') {
+      basePayload.max_tokens = options.max_tokens;
+    }
+
+    let stream: any;
+    try {
+      stream = await client.chat.completions.create(basePayload as any, { signal: context.signal });
+    } catch (err: unknown) {
+      const e = err as { code?: string; message?: string } | undefined;
+      const isUnsupportedParam =
+        e?.code === 'unsupported_parameter' ||
+        (typeof e?.message === 'string' && e.message.includes('Unsupported parameter') && e.message.includes("'max_tokens'"));
+      if (isUnsupportedParam && 'max_tokens' in basePayload) {
+        const retryPayload = { ...basePayload } as Record<string, unknown>;
+        retryPayload.max_completion_tokens = retryPayload.max_tokens as number;
+        delete retryPayload.max_tokens;
+        stream = await client.chat.completions.create(retryPayload as any, { signal: context.signal });
+      } else {
+        const isUnsupportedValue =
+          e?.code === 'unsupported_value' ||
+          (typeof e?.message === 'string' && e.message.includes('Unsupported value'));
+        if (isUnsupportedValue && typeof e?.message === 'string') {
+          const paramMatch = e.message.match(/'([a-z_]+)'/i);
+          const offending = paramMatch?.[1] as string | undefined;
+          if (offending && offending in basePayload) {
+            const retryPayload = { ...basePayload } as Record<string, unknown>;
+            if (offending === 'temperature' && e.message.includes('Only the default (1)')) {
+              retryPayload.temperature = 1;
+            } else {
+              delete retryPayload[offending];
+            }
+            stream = await client.chat.completions.create(retryPayload as any, { signal: context.signal });
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
+    }
 
     let assistantMessage = '';
     const functionCalls: OpenAIFunctionCall[] = [];
@@ -352,7 +418,38 @@ export const orchestrateOpenAIToolLoop = async (params: OpenAIToolLoopParams): P
     const toolExecutionPromises = functionCalls.map(async (call) => {
       try {
         // Parse arguments safely
-        const args = call.arguments ? JSON.parse(call.arguments) : {};
+        let args = {};
+        console.log(`🔧 Raw tool call for "${call.name}":`, { 
+          id: call.id, 
+          name: call.name, 
+          arguments: call.arguments,
+          argumentsType: typeof call.arguments,
+          argumentsLength: call.arguments?.length || 0
+        });
+        
+        if (call.arguments) {
+          try {
+            args = JSON.parse(call.arguments);
+            console.log(`🔧 Parsed tool args for "${call.name}":`, args);
+          } catch (parseError) {
+            console.error(`❌ Failed to parse tool arguments for "${call.name}":`, {
+              rawArguments: call.arguments,
+              parseError: parseError instanceof Error ? parseError.message : parseError
+            });
+            throw new Error(`Failed to parse tool arguments: ${parseError instanceof Error ? parseError.message : 'Unknown error'}`);
+          }
+        } else {
+          console.log(`⚠️ No arguments provided for tool "${call.name}"`);
+          // Heuristic: for fs tools, try to infer a path from recent user messages
+          const originalName = getOriginalToolName(call.name);
+          if (originalName === 'porygon.fs.listDir' || originalName === 'porygon.fs.readFile') {
+            const inferred = inferPathFromMessages(currentMessages);
+            if (inferred) {
+              args = { path: inferred } as unknown as object;
+              console.log(`🧭 Inferred path for ${originalName}:`, inferred);
+            }
+          }
+        }
         
         // Execute the tool
         const result = await executeSingleTool(call.name, args, context);
@@ -363,7 +460,20 @@ export const orchestrateOpenAIToolLoop = async (params: OpenAIToolLoopParams): P
           tool_call_id: call.id,
           content: result.ok 
             ? JSON.stringify(result.result)
-            : `Error: ${result.error?.message || 'Tool execution failed'}`,
+            : JSON.stringify({
+                error: result.error?.message || 'Tool execution failed',
+                hint: ((): string | undefined => {
+                  const originalName = getOriginalToolName(call.name);
+                  if ((originalName === 'porygon.fs.listDir' || originalName === 'porygon.fs.readFile') && (!('path' in (args as any)))) {
+                    return 'Please retry the tool call with an object like {"path": "."} or an absolute path.';
+                  }
+                  return undefined;
+                })(),
+                schema: ((): unknown => {
+                  const found = (tools as unknown as Array<any>).find(t => t?.type === 'function' && t.function?.name === call.name);
+                  return found?.function?.parameters || undefined;
+                })(),
+              }) as unknown as string,
         };
         
         return { result, message: toolMessage };

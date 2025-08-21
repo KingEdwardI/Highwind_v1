@@ -2,7 +2,7 @@ import { Box, Button, Flex } from "@radix-ui/themes";
 import { RotateCcw, GitBranch } from "lucide-react";
 import { useState } from "react";
 import { findLastIndex } from "ramda";
-import { useAppDispatch, useAppSelector } from "../../../store/hooks";
+import { useAppSelector } from "../../../store/hooks";
 import { isUserMessage } from "../../../lib/ramda-utils";
 import { useMessageHandler } from "../../chatInputComponents/MessageHandler";
 import type { Message } from "../../../store/chatSlice";
@@ -12,7 +12,7 @@ interface SectionActionsProps {
 }
 
 export const SectionActions = ({ message }: SectionActionsProps) => {
-  const dispatch = useAppDispatch();
+  // const dispatch = useAppDispatch();
   const messages = useAppSelector((state) => state.chat.messages);
   const isLoading = useAppSelector((state) => state.chat.isLoading);
   const [crashNow, setCrashNow] = useState(false);

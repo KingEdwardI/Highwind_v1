@@ -123,10 +123,16 @@ export class McpServer {
     // Validate arguments
     if (tool.argsSchema) {
       try {
+        // Debug logging for argument validation
+        console.log(`🔧 Validating args for tool "${name}":`, JSON.stringify(args, null, 2));
         const validated = tool.argsSchema.parse(args);
         Object.assign(args as any, validated);
       } catch (error) {
         if (error instanceof z.ZodError) {
+          console.error(`❌ Tool "${name}" argument validation failed:`, {
+            receivedArgs: args,
+            zodErrors: error.errors
+          });
           return this.errorResponse(
             request.id,
             -32602,
